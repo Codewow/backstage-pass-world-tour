@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
@@ -15,7 +15,7 @@ namespace BackstagePass.WorldTour;
 public class Plugin : BasePlugin
 {
     public const string Guid = "local.backstagepass.worldtour";
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.1";
     public const string LoaderGuid = "local.backstagepass";
     internal static ManualLogSource L;
 
