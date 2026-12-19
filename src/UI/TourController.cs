@@ -14,7 +14,7 @@ namespace BackstagePass.WorldTour.UI;
 /// </summary>
 internal sealed class TourController
 {
-    enum Screen { Home, NewTour, Band, Tour, Summary }
+    enum Screen { Home, NewTour, Band, Tour, Poster, Shop }
 
     public static bool IsOpen { get; private set; }
 
@@ -25,7 +25,7 @@ internal sealed class TourController
 
     float _scale = 1, W = 1920, H = 1080;
     Texture2D _white;
-    GUIStyle _lbl, _lblSmall, _lblBold, _lblTitle, _lblRight, _lblWrap, _lblBanner;
+    GUIStyle _lbl, _lblSmall, _lblBold, _lblTitle, _lblRight, _lblWrap, _lblWrapBig, _lblBanner;
     KeyCode _toggleKey = KeyCode.F6;
     UnityEngine.InputSystem.Key _toggleInputKey = UnityEngine.InputSystem.Key.F6;
     readonly Stopwatch _time = Stopwatch.StartNew();
@@ -50,6 +50,7 @@ internal sealed class TourController
     double _confirmUntil;
     List<TourSong> _library;
     Dictionary<string, TourSong> _songsById = new();
+    TourSummary _posterView;    // a history entry shown on the poster screen (null = the current tour)
 
     // status
     string _status = "";
@@ -65,6 +66,7 @@ internal sealed class TourController
         {
             var world = WorldData.LoadEmbedded();
             _session = new Session(world);
+            _session.SongName = SongTitle;
         }
         catch (Exception e) { _initError = "World data failed to load: " + e.Message; Plugin.L.LogError(_initError); }
     }
@@ -154,8 +156,11 @@ internal sealed class TourController
         {
             _session?.RecordResult(gig);
             var r = gig.Result;
+            var rep = _session.LastReport;
+            string story = rep == null ? "" : rep.FansDelta > 0 ? $"  +{rep.FansDelta:N0} fans." : rep.FansDelta < 0 ? $"  {rep.FansDelta:N0} fans." : "";
+            if (rep?.StopCleared == true) story += $"  Show cleared: +{rep.MoneyEarned:N0} money.";
             SetStatus($"{gig.SongName}: {r.Score:N0} points, {r.Stars} stars, {r.Accuracy * 100:F1}% accuracy" +
-                      (r.Stars < _session.MinStars ? $" - you need {_session.MinStars} stars to clear the stop." : ""));
+                      (r.Stars < _session.MinStars && rep?.Failed != false ? $" - you need {_session.MinStars} stars to clear the stop." : "") + story);
         }
         else SetStatus($"{gig.SongName}: no result (song quit before the end).");
         Gig.RaiseFinished(gig);
@@ -163,7 +168,7 @@ internal sealed class TourController
         {
             _selectedStop = gig.StopId;
             Open();
-            if (_session?.IsComplete == true) _screen = Screen.Summary;
+            if (_session?.IsComplete == true) { _posterView = null; _screen = Screen.Poster; }
         }
     }
 
@@ -196,7 +201,8 @@ internal sealed class TourController
                 case Screen.NewTour: DrawNewTour(e); break;
                 case Screen.Band: DrawBand(); break;
                 case Screen.Tour: DrawTour(e); break;
-                case Screen.Summary: DrawSummary(); break;
+                case Screen.Poster: DrawPoster(); break;
+                case Screen.Shop: DrawShop(); break;
             }
             DrawStatus();
             if (e.type == EventType.KeyDown || e.type == EventType.MouseDown || e.type == EventType.ScrollWheel) e.Use();
@@ -211,7 +217,8 @@ internal sealed class TourController
         {
             case Screen.NewTour: _screen = Screen.Home; break;
             case Screen.Band: _screen = _bandForNewTour ? Screen.NewTour : Screen.Tour; break;
-            case Screen.Summary: _screen = _session.Tour != null ? Screen.Tour : Screen.Home; break;
+            case Screen.Poster: _screen = _posterView == null && _session.Tour != null ? Screen.Tour : Screen.Home; _posterView = null; break;
+            case Screen.Shop: _screen = Screen.Tour; break;
             default: Close(); break;
         }
     }
@@ -222,12 +229,13 @@ internal sealed class TourController
     {
         float x = 64, y = 100;
         var t = _session.Tour;
-        Text(new Rect(x, y, 1200, 30), "Take your band around the world. Start at home, play setlists city by city, clear stops with stars to open new regions.", _lbl, new Color(0.8f, 0.85f, 0.9f));
+        Text(new Rect(x, y, 1400, 30), "Take your band around the world. Start at home, play setlists city by city, win fans, hire a crew and outplay your rival.", _lbl, new Color(0.8f, 0.85f, 0.9f));
         y += 60;
         if (t != null && _session.Plan != null)
         {
             var cleared = _session.Plan.AllStops.Count(s => TourProgress.IsCleared(t, s, _session.MinStars));
-            Text(new Rect(x, y, 1000, 30), $"{t.BandName} - from {_session.World.Get(t.Origin)?.Name}: {cleared}/{_session.Plan.StopCount} stops cleared, {t.TotalStars} stars", _lblBold);
+            Text(new Rect(x, y, 1300, 30), $"{t.BandName} - from {_session.World.Get(t.Origin)?.Name}: {cleared}/{_session.Plan.StopCount} stops cleared, {t.TotalStars} stars, " +
+                 $"{t.TotalFans:N0} fans, {t.Money:N0} money", _lblBold);
             y += 44;
             if (Button(new Rect(x, y, 260, 48), "Continue tour")) _screen = Screen.Tour;
             if (Button(new Rect(x + 280, y, 260, 48), "Start a new tour")) BeginNewTour();
@@ -238,18 +246,33 @@ internal sealed class TourController
             if (Button(new Rect(x, y, 300, 54), "Start a new World Tour")) BeginNewTour();
             y += 80;
         }
-        Text(new Rect(x, y, 600, 30), "Past tours", _lblBold);
+        Text(new Rect(x, y, 600, 30), "Past tours (click one for its poster)", _lblBold);
         y += 36;
         if (_session.Save.History.Count == 0) Text(new Rect(x, y, 600, 26), "None yet.", _lblSmall, Color.gray);
         foreach (var h in _session.Save.History.AsEnumerable().Reverse().Take(10))
         {
-            Text(new Rect(x, y, 1300, 26), $"{h.EndedUtc.ToLocalTime():yyyy-MM-dd}  {h.BandName} from {_session.World.Get(h.Origin)?.Name ?? h.Origin}: " +
-                 $"{(h.Completed ? "COMPLETED" : "ended")} - {h.StopsCleared}/{h.StopsTotal} stops, {h.Stars} stars, {h.Score:N0} points", _lblSmall);
-            y += 26;
+            string fans = h.Fans > 0 ? $", {h.Fans:N0} fans" : "";
+            if (Button(new Rect(x, y, 1100, 28), $"{h.EndedUtc.ToLocalTime():yyyy-MM-dd}  {h.BandName} from {_session.World.Get(h.Origin)?.Name ?? h.Origin}: " +
+                 $"{(h.Completed ? "COMPLETED" : "ended")} - {h.StopsCleared}/{h.StopsTotal} stops, {h.Stars} stars{fans}"))
+            { _posterView = h; _screen = Screen.Poster; }
+            y += 32;
         }
+
+        // World Tour's own achievements (kept in its save only).
+        float ax = Math.Max(x + 1140, W - 560), ay = 220;
+        Text(new Rect(ax, ay, 520, 30), $"World Tour achievements ({_session.Save.Achievements.Count}/{TourPoster.Achievements.Count})", _lblBold);
+        ay += 34;
+        foreach (var def in TourPoster.Achievements)
+        {
+            var got = _session.Save.Achievements.FirstOrDefault(a => a.Id == def.Id);
+            Text(new Rect(ax, ay, 520, 24), (got != null ? "[x] " : "[ ] ") + def.Name, _lbl, got != null ? new Color(1f, 0.8f, 0.3f) : Color.gray);
+            Text(new Rect(ax + 30, ay + 22, 490, 20), def.Text, _lblSmall, Color.gray);
+            ay += 48;
+        }
+
         y = H - 120;
         Text(new Rect(x, y, W - 128, 50), "World Tour keeps its own progress file and plays your custom songs offline: tour songs never count towards the game's XP, " +
-             "scores, unlocks or leaderboards, and nothing is sent online while one plays.", _lblWrap, new Color(0.6f, 0.65f, 0.7f));
+             "scores, unlocks or leaderboards, and nothing is sent online while one plays. Fans, money, crew and achievements exist only in World Tour.", _lblWrap, new Color(0.6f, 0.65f, 0.7f));
     }
 
     void BeginNewTour()
@@ -404,7 +427,8 @@ internal sealed class TourController
         _selectedStop ??= TourProgress.NextStop(plan, t, min)?.Id ?? stops.LastOrDefault()?.Id;
         var sel = plan.Find(_selectedStop) ?? stops.FirstOrDefault();
 
-        Text(new Rect(260, 22, 1200, 34), $"{t.BandName}  -  {_session.Plan.AllStops.Count(s => TourProgress.IsCleared(t, s, min))}/{plan.StopCount} stops  -  {t.TotalStars} stars", _lblBold);
+        Text(new Rect(260, 22, 1500, 34), $"{t.BandName}  -  {plan.AllStops.Count(s => TourProgress.IsCleared(t, s, min))}/{plan.StopCount} stops  -  {t.TotalStars} stars  -  " +
+             $"{t.Money:N0} money  -  {t.TotalFans:N0} fans  -  rival: {t.RivalName} ({t.RivalScore:N0} fans)", _lblBold);
 
         // Map with the route.
         var r = MapRect(24, 72, W * 0.56f, H - 150);
@@ -412,14 +436,7 @@ internal sealed class TourController
         if (_visitedKey != string.Join(",", visited.OrderBy(i => i))) { _visitedKey = string.Join(",", visited.OrderBy(i => i)); _visitedSet = visited; }
         int selCountry = sel == null ? -1 : _session.World.Get(sel.CountryCode)?.Index ?? -1;
         GUI.DrawTexture(r, _map.Texture(-1, selCountry, origin?.Index ?? -1, _visitedSet));
-        for (int i = 1; i < stops.Count; i++)
-        {
-            var a = _map.ToScreen(r, stops[i - 1].Lon, stops[i - 1].Lat); var b = _map.ToScreen(r, stops[i].Lon, stops[i].Lat);
-            if (Math.Abs(a.x - b.x) > r.width / 2) continue;   // don't draw across the date line
-            bool done = TourProgress.IsCleared(t, stops[i], min) || TourProgress.IsUnlocked(plan, t, stops[i], min);
-            int n = (int)Math.Max(2, Vector2.Distance(a, b) / 7);
-            for (int k = 1; k < n; k++) Fill(new Rect(Mathf.Lerp(a.x, b.x, k / (float)n) - 1, Mathf.Lerp(a.y, b.y, k / (float)n) - 1, 3, 3), done ? new Color(1f, 0.8f, 0.3f, 0.9f) : new Color(1, 1, 1, 0.3f));
-        }
+        DrawRoute(r, stops.Select(s => (s.Lon, s.Lat, TourProgress.IsCleared(t, s, min) || TourProgress.IsUnlocked(plan, t, s, min))).ToList());
         foreach (var s in stops)
         {
             var p = _map.ToScreen(r, s.Lon, s.Lat);
@@ -445,14 +462,16 @@ internal sealed class TourController
             if (s == null)
             {
                 bool open = TourProgress.IsLegUnlocked(plan, t, leg, min);
-                Text(rr, $"Leg {leg.Index + 1}: {leg.Region}{(open ? "" : "  (locked)")}", _lblBold, open ? new Color(1f, 0.8f, 0.3f) : Color.gray);
+                int ch = StoryEngine.Chapter(leg.Index, plan.Legs.Count);
+                Text(rr, $"Leg {leg.Index + 1}: {leg.Region}  -  {_session.Story.ChapterName(ch)}  -  {StoryEngine.RegionFans(t, leg.Region):N0} fans{(open ? "" : "  (locked)")}", _lblBold, open ? new Color(1f, 0.8f, 0.3f) : Color.gray);
             }
             else
             {
                 var st = t.Stop(s.Id);
                 bool cleared = TourProgress.IsCleared(t, s, min), open = TourProgress.IsUnlocked(plan, t, s, min);
                 string tag = cleared ? $"cleared, {st.Stars} stars" : open ? (st == null ? "open" : $"{st.Results.Count}/{st.Setlist.Count} played") : "locked";
-                if (Button(rr, $"   {s.City}, {s.CountryName}  -  {tag}{(s.Finale ? "  (FINALE)" : "")}", s.Id == sel?.Id)) _selectedStop = s.Id;
+                string role = s.Finale ? "  (FINALE)" : StoryEngine.IsHeadline(plan, s) ? "  (headline)" : StoryEngine.IsBattle(plan, s) ? "  (battle)" : "";
+                if (Button(rr, $"   {s.City}, {s.CountryName}  -  {tag}{role}", s.Id == sel?.Id)) _selectedStop = s.Id;
             }
             ly += 30;
         }
@@ -467,11 +486,12 @@ internal sealed class TourController
 
         // Footer buttons.
         float by = H - 100;
-        if (Button(new Rect(px, by, 150, 40), "Band")) { _owned = Cosmetics.Owned(); _charPick.Clear(); _bandForNewTour = false; _screen = Screen.Band; }
-        if (Button(new Rect(px + 160, by, 150, 40), "Summary")) _screen = Screen.Summary;
-        if (Button(new Rect(px + 320, by, 150, 40), "Home")) _screen = Screen.Home;
+        if (Button(new Rect(px, by, 100, 40), "Band")) { _owned = Cosmetics.Owned(); _charPick.Clear(); _bandForNewTour = false; _screen = Screen.Band; }
+        if (Button(new Rect(px + 108, by, 160, 40), "Crew & travel")) _screen = Screen.Shop;
+        if (Button(new Rect(px + 276, by, 130, 40), "Tour poster")) { _posterView = null; _screen = Screen.Poster; }
+        if (Button(new Rect(px + 414, by, 90, 40), "Home")) _screen = Screen.Home;
         bool confirming = _confirmAbandon && Now < _confirmUntil;
-        if (Button(new Rect(px + 480, by, 190, 40), confirming ? "Really abandon?" : "Abandon tour"))
+        if (Button(new Rect(px + 512, by, Math.Max(150, pw - 512), 40), confirming ? "Really abandon?" : "Abandon tour"))
         {
             if (confirming) { _session.EndTour(false); _confirmAbandon = false; _screen = Screen.Home; SetStatus("Tour abandoned (kept in your history)."); }
             else { _confirmAbandon = true; _confirmUntil = Now + 4; }
@@ -481,97 +501,378 @@ internal sealed class TourController
     string _visitedKey;
     HashSet<int> _visitedSet = new();
 
+    void DrawRoute(Rect r, List<(double lon, double lat, bool done)> pts)
+    {
+        for (int i = 1; i < pts.Count; i++)
+        {
+            var a = _map.ToScreen(r, pts[i - 1].lon, pts[i - 1].lat); var b = _map.ToScreen(r, pts[i].lon, pts[i].lat);
+            if (Math.Abs(a.x - b.x) > r.width / 2) continue;   // don't draw across the date line
+            int n = (int)Math.Max(2, Vector2.Distance(a, b) / 7);
+            for (int k = 1; k < n; k++) Fill(new Rect(Mathf.Lerp(a.x, b.x, k / (float)n) - 1, Mathf.Lerp(a.y, b.y, k / (float)n) - 1, 3, 3), pts[i].done ? new Color(1f, 0.8f, 0.3f, 0.9f) : new Color(1, 1, 1, 0.3f));
+        }
+    }
+
+    static string SizeName(VenueSize v) => v switch { VenueSize.Club => "club", VenueSize.Theater => "theater", VenueSize.Arena => "arena", _ => "stadium" };
+
+    /// <summary>Rough height of wrapped text (avoids GUIStyle.CalcHeight, which may be stripped).</summary>
+    float WrapHeight(string text, float width, int fontSize = 15)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        float perLine = Math.Max(10, width / (fontSize * 0.5f));
+        int lines = text.Split('\n').Sum(l => Math.Max(1, (int)Math.Ceiling(l.Length / perLine)));
+        return lines * (fontSize + 5) + 4;
+    }
+
+    float Wrap(float x, float y, float w, string text, Color? c = null, GUIStyle st = null)
+    {
+        float h = WrapHeight(text, w, (st ?? _lblWrap).fontSize);
+        Text(new Rect(x, y, w, h), text, st ?? _lblWrap, c);
+        return h;
+    }
+
     void DrawStop(TourStop s, float x, float y, float w)
     {
-        var t = _session.Tour; int min = _session.MinStars;
-        bool open = TourProgress.IsUnlocked(_session.Plan, t, s, min);
+        var t = _session.Tour; int min = _session.MinStars; var plan = _session.Plan; var ctx = _session.Ctx;
+        bool open = TourProgress.IsUnlocked(plan, t, s, min);
+        float bottom = H - 112;
         Text(new Rect(x, y, w, 34), s.City + (s.Finale ? "  -  TOUR FINALE" : ""), _lblTitle, Color.white); y += 40;
-        Text(new Rect(x, y, w, 24), $"{s.CountryName}  -  {s.Region}  -  {s.DistanceKm:N0} km from home", _lblSmall, Color.gray); y += 26;
-        Text(new Rect(x, y, w, 24), $"Difficulty {new string('*', 1 + (int)(s.Tier * 4.99))}  -  {s.SongCount} songs  -  {s.Size}", _lblSmall, Color.gray); y += 34;
+        Text(new Rect(x, y, w, 24), $"{s.CountryName}  -  {s.Region}  -  {s.DistanceKm:N0} km from home", _lblSmall, Color.gray); y += 24;
+        Text(new Rect(x, y, w, 24), $"Difficulty {new string('*', 1 + (int)(s.Tier * 4.99))}  -  {s.SongCount} songs  -  planned venue: {SizeName(s.Size)}", _lblSmall, Color.gray); y += 26;
+        int chapter = StoryEngine.ChapterOf(plan, s);
+        var tags = new List<string> { $"Chapter {chapter}: {_session.Story.ChapterName(chapter)}" };
+        if (StoryEngine.IsHeadline(plan, s)) tags.Add(s.Finale ? "finale headline show" : "headline show (+1 song, pick an encore)");
+        bool battle = StoryEngine.IsBattle(plan, s);
+        if (battle) tags.Add("BATTLE GIG vs " + t.RivalName);
+        Text(new Rect(x, y, w, 24), string.Join("  -  ", tags), _lblSmall, new Color(1f, 0.8f, 0.3f)); y += 30;
         if (!open) { Text(new Rect(x, y, w, 60), $"Locked. Clear the previous stop (at least {min} stars on every song) to book this show.", _lblWrap, Color.gray); return; }
 
         var st = t.Stop(s.Id);
-        if (st == null || st.Setlist.Count == 0)
-        {
-            if (_library == null) { Text(new Rect(x, y, w, 28), "Reading your song library...", _lbl, Color.gray); return; }
-            var playable = Launcher.Playable(_library);
-            if (Button(new Rect(x, y, 260, 44), "Book this show"))
-            {
-                var err = _session.Book(s, playable);
-                SetStatus(err ?? $"Booked {s.City}!", err != null);
-            }
-            Text(new Rect(x, y + 52, w, 50), $"Booking picks {s.SongCount} songs from your library ({playable.Count} playable) and the night's gig events.", _lblWrap, Color.gray);
-            return;
-        }
+        if (st == null || st.Setlist.Count == 0) { DrawBooking(s, ctx, x, y, w); return; }
 
-        byte venue = byte.TryParse(st.Venue, out var v) ? v : Launcher.VenueFor(s.Size, s.Seed);
-        Text(new Rect(x, y, w, 26), "Venue: " + Launcher.VenueName(venue), _lbl); y += 34;
-        Text(new Rect(x, y, w, 26), "Setlist", _lblBold); y += 30;
+        var card = StoryEngine.NextCard(st);
+        if (card != null) { DrawCard(s, st, card, x, y, w); return; }
+
+        byte venue = byte.TryParse(st.Venue, out var v) ? v : Launcher.VenueFor(st.Size ?? s.Size, s.Seed);
+        string offer = st.Offer == StoryEngine.Risky ? "  -  festival slot" : st.Offer == StoryEngine.Safe ? "  -  safe booking" : "";
+        Text(new Rect(x, y, w, 26), $"Venue: {Launcher.VenueName(venue)} ({SizeName(st.Size ?? s.Size)}){offer}  -  {StoryEngine.RegionFans(t, s.Region):N0} fans here  -  {t.Money:N0} money", _lbl); y += 28;
+        if (battle)
+        {
+            int rating = StoryEngine.ShowRating(st), target = StoryEngine.BattleTarget(s);
+            string state = st.Battle == "won" ? "WON" : st.Battle == "lost" ? "lost so far - replay songs to turn it around" : "decided when the stop is cleared";
+            Text(new Rect(x, y, w, 24), $"Battle: your show rating {rating} vs {t.RivalName}'s {target}  ({state})", _lblSmall, new Color(1f, 0.6f, 0.5f)); y += 26;
+        }
+        Text(new Rect(x, y, w, 26), "Setlist", _lblBold); y += 28;
         string why = Launcher.CannotLaunch();
+        int rehearseCost = StoryEngine.RehearsalCost(s);
         for (int i = 0; i < st.Setlist.Count; i++)
         {
             var id = st.Setlist[i];
             _songsById.TryGetValue(id, out var song);
             st.Results.TryGetValue(id, out var res);
-            string title = song != null ? $"{i + 1}. {song.Artist} - {song.Name}" : $"{i + 1}. (song no longer in your library)";
-            Text(new Rect(x, y, w - 130, 26), title, _lbl, res != null && res.Stars >= min ? new Color(0.5f, 1f, 0.6f) : Color.white);
-            if (res != null) Text(new Rect(x + 24, y + 24, w - 150, 22), $"{new string('*', Math.Min(res.Stars, 7))}  {res.Score:N0} pts  {res.Accuracy * 100:F1}%{(res.FullCombo ? "  FC" : "")}", _lblSmall, new Color(1f, 0.85f, 0.4f));
-            if (Button(new Rect(x + w - 120, y, 120, 40), res == null ? "Play" : "Replay", false, song != null && why == null))
+            string tag = st.Encore == id ? "  [ENCORE]" : st.Bonus.Contains(id) ? "  [BONUS]" : "";
+            if (st.Rehearsed == id) tag += "  [rehearsed]";
+            string title = (song != null ? $"{i + 1}. {song.Artist} - {song.Name}" : $"{i + 1}. (song no longer in your library)") + tag;
+            bool canRehearse = st.Rehearsed == null && res == null && !st.Bonus.Contains(id);
+            float tw = w - (canRehearse ? 250 : 130);
+            Text(new Rect(x, y, tw, 26), title, _lbl, res != null && res.Stars >= min ? new Color(0.5f, 1f, 0.6f) : Color.white);
+            if (res != null) Text(new Rect(x + 24, y + 22, tw - 24, 20), $"{new string('*', Math.Min(res.Stars, 7))}  {res.Score:N0} pts  {res.Accuracy * 100:F1}%{(res.FullCombo ? "  FC" : "")}", _lblSmall, new Color(1f, 0.85f, 0.4f));
+            if (canRehearse && Button(new Rect(x + w - 240, y, 110, 38), $"Rehearse {rehearseCost:N0}", false, t.Money >= rehearseCost))
+            {
+                var err = _session.Do(c => StoryEngine.Rehearse(c, s, id));
+                SetStatus(err ?? $"Rehearsed {song?.Name ?? "the song"}. Get 4+ stars on it for extra fans and a better review.", err != null);
+            }
+            if (Button(new Rect(x + w - 120, y, 120, 38), res == null ? "Play" : "Replay", false, song != null && why == null))
                 PlaySong(s, st, id, song, venue);
-            y += 50;
+            y += 46;
         }
         if (why != null) { Text(new Rect(x, y, w, 26), why, _lblSmall, new Color(1f, 0.6f, 0.4f)); y += 28; }
-        y += 8;
-        var mode = _session.Tour.Events;
+
+        // Encore (headline shows): pick one of the band's best-played songs.
+        var encore = StoryEngine.EncoreOptions(ctx, s, id => _songsById.ContainsKey(id));
+        if (encore.Count > 0)
+        {
+            Text(new Rect(x, y, w, 24), "Pick the encore (a bonus song, 1.5x fans):", _lblSmall, new Color(1f, 0.8f, 0.3f)); y += 26;
+            float bw = (w - 8 * (encore.Count - 1)) / encore.Count;
+            for (int i = 0; i < encore.Count; i++)
+            {
+                var id = encore[i];
+                if (Button(new Rect(x + i * (bw + 8), y, bw, 34), SongTitle(id)))
+                {
+                    var err = _session.Do(c => StoryEngine.ChooseEncore(c, s, id, x2 => _songsById.ContainsKey(x2)));
+                    SetStatus(err ?? $"Encore: {SongTitle(id)}!", err != null);
+                }
+            }
+            y += 42;
+        }
+
+        y += 4;
+        var mode = t.Events;
         Text(new Rect(x, y + 6, w - 330, 26), "Gig events", _lblBold);
-        if (Button(new Rect(x + w - 320, y, 320, 38), mode.Label())) { _session.Tour.Events = mode.Next(); _session.Persist(); }
-        y += 44;
-        var active = st.Modifiers.Select(ModifierCatalog.Get).Where(m => mode.Allows(m)).ToList();
-        if (active.Count == 0) { Text(new Rect(x, y, w, 24), st.Modifiers.Count > 0 ? "None tonight (this stop's events are switched off)." : "None tonight.", _lblSmall, Color.gray); y += 26; }
+        if (Button(new Rect(x + w - 320, y, 320, 36), mode.Label())) { t.Events = mode.Next(); _session.Persist(); }
+        y += 40;
+        var active = StoryEngine.ActiveEvents(ctx, st);
+        bool anyBooked = StoryEngine.ActiveEventKeys(st).Any();
+        if (active.Count == 0) { Text(new Rect(x, y, w, 24), anyBooked ? "None tonight (this stop's events are switched off)." : "None tonight.", _lblSmall, Color.gray); y += 26; }
         foreach (var m in active)
         {
-            Text(new Rect(x, y, w, 24), $"{m.Name}  ({(m.Kind == ModifierKind.Native ? "game modifier" : "World Tour event")})", _lbl, new Color(1f, 0.6f, 0.5f)); y += 24;
-            Text(new Rect(x + 16, y, w - 16, 22), m.Description, _lblSmall, Color.gray); y += 28;
+            string src = st.Added.Contains(m.Key) ? ", from a story choice" : "";
+            Text(new Rect(x, y, w, 24), $"{m.Name}  ({(m.Kind == ModifierKind.Native ? "game modifier" : "World Tour event")}{src})", _lbl, new Color(1f, 0.6f, 0.5f)); y += 22;
+            if (active.Count <= 2) { Text(new Rect(x + 16, y, w - 16, 22), m.Description, _lblSmall, Color.gray); y += 24; } else y += 4;
         }
         y += 6;
-        Text(new Rect(x, y, w, 44), $"Clear the stop with {min}+ stars on every song. Your instrument and difficulty are the ones set in the game.", _lblWrap, Color.gray);
+
+        // What happened last: the story report for this stop, the press, or the latest card outcome.
+        var rep = _session.LastReport?.StopId == s.Id ? _session.LastReport : null;
+        if (rep != null && y < bottom)
+        {
+            string line = rep.Failed ? $"Missed the star target: {rep.FansDelta:N0} fans." : rep.FansDelta > 0 ? $"Last song: +{rep.FansDelta:N0} fans." : "Last song: no new fans (beat your best to earn more).";
+            if (rep.StopCleared) line += $"  Show cleared! Fee {rep.Fee:N0} + merch {rep.Merch:N0} - crew {rep.Upkeep:N0} = +{rep.MoneyEarned:N0} money.";
+            if (rep.Battle == "won") line += $"  Battle WON: {rep.RivalSwing:N0} fans swing your way!";
+            else if (rep.Battle == "lost") line += $"  Battle lost ({rep.BattleRating} vs {rep.BattleTarget}). Replay to win it back.";
+            y += Wrap(x, y, w, line, new Color(0.7f, 1f, 0.7f));
+        }
+        if (st.LastReview != null && y < bottom)
+        {
+            var rv = st.LastReview;
+            Text(new Rect(x, y, w, 22), $"{rv.Outlet}  {new string('*', rv.Stars)}{new string('-', 5 - rv.Stars)}", _lblSmall, new Color(1f, 0.85f, 0.4f)); y += 22;
+            y += Wrap(x, y, w, "\"" + rv.Text + "\"", new Color(0.85f, 0.85f, 0.9f));
+        }
+        else
+        {
+            var lastCard = st.Cards.LastOrDefault(c => c.Resolved && !string.IsNullOrEmpty(c.Outcome));
+            if (lastCard != null && y < bottom) y += Wrap(x, y, w, lastCard.Outcome, new Color(0.75f, 0.8f, 0.9f));
+            if (y < bottom - 40) Text(new Rect(x, y + 4, w, 44), $"Clear the stop with {min}+ stars on every song (bonus songs are optional). Your instrument and difficulty are the ones set in the game.", _lblWrap, Color.gray);
+        }
+    }
+
+    void DrawBooking(TourStop s, StoryContext ctx, float x, float y, float w)
+    {
+        var t = _session.Tour;
+        if (_library == null) { Text(new Rect(x, y, w, 28), "Reading your song library...", _lbl, Color.gray); return; }
+        var playable = Launcher.Playable(_library);
+        var size = StoryEngine.BookedSize(t, s);
+        string venue = $"Venue: {SizeName(size)}";
+        if (size < s.Size && !s.Finale)
+            venue += $"  (planned {SizeName(s.Size)}: needs {StoryEngine.FanThreshold[(int)s.Size]:N0} fans here, you have {StoryEngine.EffectiveFans(t, s.Region):N0})";
+        Text(new Rect(x, y, w, 26), venue, _lbl); y += 34;
+        void DoBook(string offer)
+        {
+            var err = _session.Book(s, playable, offer);
+            SetStatus(err ?? $"Booked {s.City}!", err != null);
+        }
+        if (StoryEngine.HasOffer(ctx, s))
+        {
+            Text(new Rect(x, y, w, 26), "Two promoters want you. Pick one:", _lblBold); y += 30;
+            if (Button(new Rect(x, y, w, 40), $"Safe gig: a {SizeName(StoryEngine.BookedSize(t, s, StoryEngine.Safe))}, fewer gig events, a smaller fee")) DoBook(StoryEngine.Safe);
+            y += 46;
+            if (Button(new Rect(x, y, w, 40), $"Festival slot: open air {SizeName(s.Size)}, more gig events, +60% fee and +40% fans")) DoBook(StoryEngine.Risky);
+            y += 50;
+        }
+        else
+        {
+            if (Button(new Rect(x, y, 260, 44), "Book this show")) DoBook(null);
+            y += 52;
+        }
+        y += Wrap(x, y, w, $"Booking picks {s.SongCount + (StoryEngine.IsHeadline(_session.Plan, s) ? 1 : 0)} songs from your library ({playable.Count} playable) and the night's gig events. " +
+                  "Something may happen before the show.", Color.gray) + 10;
+        if (t.PendingEffects.Count > 0)
+            y += Wrap(x, y, w, "Waiting for this show: " + string.Join(", ", t.PendingEffects.Select(p => p.Kind == "extra" ? "a bonus song" : p.Kind == "add" ? "an extra gig event" : "one less gig event")) + ".", new Color(0.75f, 0.8f, 0.9f)) + 6;
+        var tip = StoryEngine.Tip(ctx, s);
+        if (tip != null) Wrap(x, y, w, tip, new Color(1f, 0.85f, 0.6f));
+    }
+
+    void DrawCard(TourStop s, StopState st, CardDraw d, float x, float y, float w)
+    {
+        var ctx = _session.Ctx;
+        var card = StoryEngine.Card(ctx, d.CardId);
+        int index = st.Cards.IndexOf(d);
+        string kind = d.Kind switch
+        {
+            CardKinds.Intro => $"Chapter {d.Chapter}: {_session.Story.ChapterName(d.Chapter)}",
+            CardKinds.Decision => "A big decision",
+            CardKinds.Rival => "The rival",
+            CardKinds.Battle => "Battle gig",
+            CardKinds.Stranded => "Stranded!",
+            _ => "Before the show",
+        };
+        if (card == null)
+        {
+            // Content removed since the card was drawn: let it pass.
+            d.Choice = 0; d.Outcome = ""; _session.Persist();
+            return;
+        }
+        Fill(new Rect(x - 6, y - 4, w + 12, Math.Min(H - 120 - y, 640)), new Color(0.16f, 0.12f, 0.06f, 0.6f));
+        Text(new Rect(x, y, w, 22), $"{kind}   ({index + 1}/{st.Cards.Count})", _lblSmall, new Color(1f, 0.8f, 0.3f)); y += 24;
+        Text(new Rect(x, y, w, 34), StoryEngine.CardTitle(ctx, s, d), _lblTitle, Color.white); y += 40;
+        y += Wrap(x, y, w, StoryEngine.CardText(ctx, s, d), Color.white, _lblWrapBig) + 12;
+        foreach (var v in StoryEngine.Choices(ctx, s, d))
+        {
+            if (Button(new Rect(x, y, w, 42), v.Text, false, v.Enabled))
+            {
+                var err = _session.Do(c => StoryEngine.Resolve(c, s, index, v.Index));
+                SetStatus(err ?? (string.IsNullOrEmpty(d.Outcome) ? "On with the show!" : d.Outcome), err != null);
+            }
+            y += 44;
+            var hints = new List<string>();
+            if (v.Cost > 0) hints.Add($"-{v.Cost:N0} money");
+            if (v.Money > 0) hints.Add($"+{v.Money:N0} money");
+            if (v.Fans != 0) hints.Add($"{(v.Fans > 0 ? "+" : "")}{v.Fans:N0} fans");
+            if (v.RivalFans != 0) hints.Add($"rival {(v.RivalFans > 0 ? "+" : "")}{v.RivalFans:N0} fans");
+            if (v.ExtraSong) hints.Add("bonus song at the next show");
+            if (v.ChangesEvents) hints.Add("changes gig events");
+            if (!v.Enabled && v.Reason != null) hints.Insert(0, v.Reason);
+            if (hints.Count > 0) { Text(new Rect(x + 12, y, w - 12, 20), string.Join("  -  ", hints), _lblSmall, v.Enabled ? new Color(0.7f, 0.85f, 1f) : new Color(1f, 0.55f, 0.45f)); y += 22; }
+            y += 6;
+        }
+        y += 6;
+        Text(new Rect(x, y, w, 22), $"You have {_session.Tour.Money:N0} money and {StoryEngine.RegionFans(_session.Tour, s.Region):N0} fans here. Decide before the show starts.", _lblSmall, Color.gray);
     }
 
     void PlaySong(TourStop s, StopState st, string id, TourSong song, byte venue)
     {
         var gig = new Gig { StopId = s.Id, SongId = id, SongName = song.ToString() };
-        if (Plugin.EnableModifiers.Value)
-            foreach (var k in st.Modifiers) { var m = ModifierCatalog.Get(k); if (_session.Tour.Events.Allows(m)) gig.Modifiers.Add(m); }
+        // Booked + story-added - removed events, always filtered by the tour's gig-events option.
+        if (Plugin.EnableModifiers.Value) gig.Modifiers.AddRange(StoryEngine.ActiveEvents(_session.Ctx, st));
         foreach (var kv in _session.Tour.Band) if (kv.Value?.CosmeticId != null) gig.Characters[kv.Key] = kv.Value.CosmeticId;
         Close();
         var err = Launcher.Launch(gig, venue);
         if (err != null) { Open(); SetStatus(err, true); }
     }
 
-    // ---------------------------------------------------------------- summary
+    string SongTitle(string id)
+    {
+        if (id == null) return null;
+        if (_songsById.TryGetValue(id, out var s)) return s.Name;
+        var r = _session?.Tour?.Stops.Values.SelectMany(x => x.Results.Values).FirstOrDefault(x => x.SongId == id && x.SongName != null);
+        return r?.SongName ?? "a song";
+    }
 
-    void DrawSummary()
+    // ---------------------------------------------------------------- crew & travel
+
+    void DrawShop()
+    {
+        var t = _session.Tour;
+        if (t == null) { _screen = Screen.Home; return; }
+        float x = 64, y = 90, w = Math.Min(1100, W - 640);
+        Text(new Rect(x, y, 1000, 40), "Crew & travel", _lblTitle, new Color(1f, 0.8f, 0.3f));
+        Text(new Rect(x + 400, y + 6, 700, 30), $"Bank: {t.Money:N0} money", _lblBold); y += 56;
+        Text(new Rect(x, y, w, 26), $"Crew (hire once; each takes {Crew.UpkeepShare * 100:F0}% of every gig fee)", _lblBold); y += 32;
+        foreach (var c in Crew.All)
+        {
+            bool have = t.HasCrew(c.Key);
+            Text(new Rect(x, y, 260, 26), c.Name, _lbl, have ? new Color(0.5f, 1f, 0.6f) : Color.white);
+            Text(new Rect(x + 270, y, w - 470, 26), c.Description, _lblSmall, Color.gray);
+            if (have) Text(new Rect(x + w - 190, y, 190, 26), "On the crew", _lblSmall, new Color(0.5f, 1f, 0.6f));
+            else if (Button(new Rect(x + w - 190, y - 4, 190, 36), $"Hire ({c.Cost:N0})", false, t.Money >= c.Cost))
+            {
+                var err = _session.Do(ctx => StoryEngine.Hire(ctx.State, c.Key));
+                SetStatus(err ?? $"{c.Name} joins the crew!", err != null);
+            }
+            y += 44;
+        }
+        y += 20;
+        Text(new Rect(x, y, w, 26), "Travel", _lblBold); y += 32;
+        Text(new Rect(x, y, w, 26), $"Now: {Travel.Name(t.Travel)}  -  {Travel.Description(t.Travel)}", _lbl); y += 34;
+        if (t.Travel < TravelMode.Plane)
+        {
+            var next = t.Travel + 1;
+            Text(new Rect(x, y, w - 200, 26), $"Upgrade: {Travel.Name(next)}  -  {Travel.Description(next)}", _lblSmall, Color.gray);
+            if (Button(new Rect(x + w - 190, y - 4, 190, 36), $"Buy ({Travel.Cost(next):N0})", false, t.Money >= Travel.Cost(next)))
+            {
+                var err = _session.Do(ctx => StoryEngine.Upgrade(ctx.State));
+                SetStatus(err ?? $"New wheels: {Travel.Name(t.Travel)}!", err != null);
+            }
+            y += 40;
+        }
+        Text(new Rect(x, y, w, 24), "A better ride means fewer road troubles before shows; the plane also stops you getting stranded on a new continent.", _lblSmall, Color.gray);
+        y += 44;
+        Text(new Rect(x, y, w, 24), "Rehearsals are booked per song from a stop's setlist (Rehearse button next to Play).", _lblSmall, Color.gray);
+
+        // Fans per region.
+        float fx = x + w + 60, fy = 146, fw = W - fx - 64;
+        Text(new Rect(fx, fy, fw, 26), $"Fans: {t.TotalFans:N0}", _lblBold); fy += 32;
+        int maxFans = Math.Max(1, _session.Plan?.Legs.Max(l => StoryEngine.RegionFans(t, l.Region)) ?? 1);
+        foreach (var leg in _session.Plan?.Legs ?? new List<TourLeg>())
+        {
+            int f = StoryEngine.RegionFans(t, leg.Region);
+            Text(new Rect(fx, fy, fw, 22), $"{leg.Region}: {f:N0}", _lblSmall);
+            Fill(new Rect(fx, fy + 22, fw * f / maxFans, 6), new Color(1f, 0.8f, 0.3f, 0.8f));
+            fy += 36;
+        }
+        fy += 10;
+        Text(new Rect(fx, fy, fw, 22), $"{t.RivalName}: {t.RivalScore:N0} fans", _lblSmall, new Color(1f, 0.6f, 0.5f));
+
+        if (Button(new Rect(x, H - 100, 200, 44), "Back")) _screen = Screen.Tour;
+    }
+
+    // ---------------------------------------------------------------- tour poster
+
+    void DrawPoster()
     {
         var t = _session.Tour; var plan = _session.Plan;
-        float x = 64, y = 90;
-        if (t == null || plan == null) { _screen = Screen.Home; return; }
-        int min = _session.MinStars;
-        bool complete = _session.IsComplete;
-        Text(new Rect(x, y, 1400, 40), complete ? $"{t.BandName} conquered the world!" : $"{t.BandName} - tour so far", _lblTitle, new Color(1f, 0.8f, 0.3f)); y += 56;
-        var results = t.Stops.Values.SelectMany(s => s.Results.Values).ToList();
-        Text(new Rect(x, y, 1400, 28), $"Stops cleared: {plan.AllStops.Count(s => TourProgress.IsCleared(t, s, min))}/{plan.StopCount}    Stars: {t.TotalStars}    " +
-             $"Total score: {results.Sum(r => r.Score):N0}    Songs played: {results.Count}    Average accuracy: {(results.Count == 0 ? 0 : results.Average(r => r.Accuracy) * 100):F1}%", _lbl); y += 44;
-        foreach (var leg in plan.Legs)
+        bool live = _posterView == null;
+        if (live && (t == null || plan == null)) { _screen = Screen.Home; return; }
+        bool complete = live && _session.IsComplete;
+        var p = live ? TourPoster.Build(plan, t, _session.MinStars, complete, DateTime.UtcNow) : _posterView;
+        _map ??= new MapView(_session.World);
+        float x = 48, y = 76;
+        string head = live ? (complete ? $"{p.BandName} CONQUERED THE WORLD" : $"{p.BandName}: the tour so far") : $"{p.BandName} WORLD TOUR {p.StartedUtc.ToLocalTime():yyyy}";
+        Text(new Rect(x, y, W - 96, 44), head, _lblTitle, new Color(1f, 0.8f, 0.3f)); y += 46;
+        string from = _session.World.Get(p.Origin)?.Name ?? p.Origin;
+        Text(new Rect(x, y, W - 96, 26), $"From {from}  -  {p.StopsCleared}/{p.StopsTotal} cities  -  {p.Stars} stars  -  {p.Score:N0} points" +
+             (p.Fans > 0 || p.Money > 0 ? $"  -  {p.Fans:N0} fans  -  {p.Money:N0} money" : "") + (live ? "" : p.Completed ? "  -  COMPLETED" : "  -  ended early"), _lbl); y += 36;
+
+        // Map and route.
+        var r = MapRect(x, y, W * 0.52f, H - y - 150);
+        GUI.DrawTexture(r, _map.Texture(-1, -1, _session.World.Get(p.Origin)?.Index ?? -1, live ? _visitedSet : null));
+        if (p.Route.Count > 0)
         {
-            int stars = leg.Stops.Sum(s => t.Stop(s.Id)?.Stars ?? 0);
-            int cl = leg.Stops.Count(s => TourProgress.IsCleared(t, s, min));
-            Text(new Rect(x, y, 1400, 26), $"Leg {leg.Index + 1}  {leg.Region}: {cl}/{leg.Stops.Count} cleared, {stars} stars  -  {string.Join(", ", leg.Stops.Select(s => s.City))}", _lblSmall); y += 28;
+            DrawRoute(r, p.Route.Select(s => (s.Lon, s.Lat, s.Cleared)).ToList());
+            foreach (var s in p.Route)
+            {
+                var q = _map.ToScreen(r, s.Lon, s.Lat);
+                Fill(new Rect(q.x - 4, q.y - 4, 8, 8), s.Cleared ? new Color(1f, 0.8f, 0.3f) : new Color(0.55f, 0.55f, 0.6f));
+            }
+            Wrap(r.x, r.yMax + 8, r.width, string.Join("  >  ", p.Route.Select(s => s.City)), new Color(0.75f, 0.8f, 0.9f));
         }
-        var best = results.OrderByDescending(r => r.Score).FirstOrDefault();
-        if (best != null) { y += 10; Text(new Rect(x, y, 1400, 26), $"Best performance: {best.SongName} - {best.Score:N0} points, {best.Stars} stars", _lbl); y += 34; }
-        y += 20;
-        if (complete && Button(new Rect(x, y, 300, 50), "Finish tour")) { _session.EndTour(true); _screen = Screen.Home; SetStatus("Tour complete! It's in your history."); }
-        if (Button(new Rect(x + (complete ? 320 : 0), y, 200, 50), "Back")) _screen = Screen.Tour;
+        else Text(new Rect(r.x, r.yMax + 8, r.width, 24), "(This tour was played before tour posters existed.)", _lblSmall, Color.gray);
+
+        // Right column: rival, best per region, press, achievements.
+        float cx = r.xMax + 36, cy = y, cw = W - cx - 48;
+        var rival = TourPoster.RivalLine(p);
+        if (rival != null) { cy += Wrap(cx, cy, cw, rival, new Color(1f, 0.6f, 0.5f), _lblWrapBig) + 10; }
+        if (p.BestPerRegion.Count > 0)
+        {
+            Text(new Rect(cx, cy, cw, 26), "Best performance per region", _lblBold); cy += 28;
+            foreach (var b in p.BestPerRegion) { Text(new Rect(cx, cy, cw, 22), b, _lblSmall); cy += 22; }
+            cy += 12;
+        }
+        if (p.Quotes.Count > 0)
+        {
+            Text(new Rect(cx, cy, cw, 26), "Press", _lblBold); cy += 28;
+            foreach (var q in p.Quotes)
+            {
+                if (cy > H - 220) break;
+                cy += Wrap(cx, cy, cw, $"\"{q.Text}\"", Color.white);
+                Text(new Rect(cx + 20, cy, cw - 20, 20), $"- {q.Outlet}, {q.City}  {new string('*', q.Stars)}", _lblSmall, new Color(1f, 0.85f, 0.4f)); cy += 26;
+            }
+            cy += 8;
+        }
+        if (p.Achievements.Count > 0 && cy < H - 170)
+        {
+            Text(new Rect(cx, cy, cw, 26), "Achievements", _lblBold); cy += 28;
+            cy += Wrap(cx, cy, cw, string.Join(", ", p.Achievements), new Color(1f, 0.8f, 0.3f));
+        }
+
+        float by = H - 100;
+        if (complete && Button(new Rect(x, by, 300, 50), "Finish tour"))
+        {
+            _session.EndTour(true);
+            _screen = Screen.Home;
+            var got = _session.NewAchievements;
+            SetStatus("Tour complete! The poster is in your history." + (got.Count > 0 ? " New achievements: " + string.Join(", ", got.Select(a => a.Name)) : ""));
+        }
+        if (Button(new Rect(x + (complete ? 320 : 0), by, 200, 50), "Back")) Back();
     }
 
     // ---------------------------------------------------------------- in-song banner
@@ -611,6 +912,8 @@ internal sealed class TourController
             _lblRight = MakeStyle(16, TextAnchor.MiddleRight, false);
             _lblWrap = MakeStyle(15, TextAnchor.UpperLeft, false);
             _lblWrap.wordWrap = true;
+            _lblWrapBig = MakeStyle(18, TextAnchor.UpperLeft, false);
+            _lblWrapBig.wordWrap = true;
             _lblBanner = MakeStyle(34, TextAnchor.MiddleCenter, true);
         }
     }
