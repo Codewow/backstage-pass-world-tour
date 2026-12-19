@@ -1,0 +1,805 @@
+{
+  // World Tour story content. Placeholders: {band} {city} {country} {rival} {song} {money} {fans} ({accuracy} in reviews).
+  // In a choice, {money} is that choice's cost (or money gained) and {fans} its fan change; numbers grow with the chapter.
+  // Extra files with the same shape in BepInEx\config\BackstagePass.WorldTour\story\*.json add cards (same id = replace).
+  "version": 1,
+
+  "chapterNames": {
+    "1": "Hometown",
+    "2": "National",
+    "3": "Neighbours",
+    "4": "Continental",
+    "5": "Overseas",
+    "6": "World Headliner"
+  },
+
+  "outlets": [
+    "The Weekly Feedback", "Amp & Circumstance", "Distortion Digest", "The Gig Gazette", "Mosh Pit Monitor",
+    "Encore Quarterly", "The Riff Report", "The Setlist Standard", "Treble Times", "Backbeat Bulletin",
+    "Loud Noises Monthly", "The Fuzz Pedal Post", "Earplug Review", "The Roadie Register", "Merch Table Journal",
+    "Tinnitus Today"
+  ],
+
+  "rivalNames": {
+    "first": [
+      "Velvet", "Furious", "Midnight", "Electric", "Sulking", "Gilded", "Thunder", "Crimson", "Neon", "Haunted",
+      "Moody", "Supersonic", "Damp", "Glitter", "Iron", "Polite", "Screaming", "Cosmic", "Feral", "Lukewarm"
+    ],
+    "second": [
+      "Toasters", "Vultures", "Hairdryers", "Parking Tickets", "Accountants", "Wolves", "Teaspoons", "Satellites",
+      "Lawnmowers", "Pigeons", "Daggers", "Croissants", "Comets", "Mannequins", "Librarians", "Typhoons",
+      "Ferrets", "Mixtapes", "Gargoyles", "Raincoats"
+    ]
+  },
+
+  "tips": [
+    { "text": "Midge's tip: stars earn fans, fans fill bigger rooms. Bigger rooms pay better. It's basically a pyramid scheme, but legal." },
+    { "text": "Midge's tip: a full combo is worth a quarter more fans. Nobody remembers the notes you hit, only the ones you didn't." },
+    { "text": "Midge's tip: rehearse a song before the show. If you get 4+ stars on it the critics notice, and so do the fans." },
+    { "text": "Midge's tip: missing the star target costs a few fans. Play it again, nobody's counting. Well, I am. But nicely." },
+    { "text": "Midge's tip: the last city of every region is a headline show. Longer set, bigger fee, and you pick the encore." },
+    { "text": "Midge's tip: a sound tech halves the chance of the highway cutting out. Worth every sandwich they eat." },
+    { "text": "Midge's tip: a guitar tech halves the chance of chart surprises. They also label all the cables. Bliss." },
+    { "text": "Midge's tip: a tour bus breaks down less than the van. A lot less. The van breaks down emotionally, too.", "when": { "maxTravel": "van" } },
+    { "text": "Midge's tip: without a plane, the first show on a new continent gets... complicated. Boats are slow.", "when": { "chapters": [3, 6], "maxTravel": "bus" } },
+    { "text": "Midge's tip: {rival} are on the same circuit. Beat their score at a battle gig and their fans become your fans.", "when": { "chapters": [2, 6] } },
+    { "text": "Midge's tip: risky festival slots pay more and bring more fans. They also bring more chaos. Your call, sweetie.", "when": { "chapters": [2, 6] } },
+    { "text": "Midge's tip: you've got {money} in the bank. Spend it on crew, not on novelty hats. Well, one novelty hat." },
+    { "text": "Midge's tip: {fans} fans in this region so far. Every one of them has a cousin. Play well and they'll bring the cousin." },
+    { "text": "Midge's tip: a Manager+ gets more booking offers and better fees. I'm not saying hire my sister. I'm saying hire my sister." },
+    { "text": "Midge's tip: the lighting designer is mostly for vibes. But the vibes pay, darling. The vibes pay.", "when": { "notCrew": ["lighting"] } },
+    { "text": "Midge's tip: stadium crowds want hits. Give them {song}, and then give it to them louder.", "when": { "chapters": [5, 6] } }
+  ],
+
+  "reviews": [
+    { "grade": "fail", "text": "{band} played in {city} last night. We think. It was hard to tell." },
+    { "grade": "fail", "text": "We've heard {song} played better by a washing machine on spin cycle." },
+    { "grade": "fail", "text": "{band} hit {accuracy} of the notes. The remaining notes have filed a missing persons report." },
+    { "grade": "fail", "text": "A brave performance, in the sense that it took bravery to stay until the end." },
+    { "grade": "fail", "text": "The crowd in {city} was patient, supportive and visibly checking the bus timetable." },
+    { "grade": "fail", "text": "{song} started strong and then wandered off, like a toddler at a supermarket." },
+    { "grade": "fail", "text": "Not their night. Possibly not their week. We'll check back next month." },
+    { "grade": "fail", "text": "Somewhere, a music teacher felt a disturbance and didn't know why." },
+    { "grade": "fail", "text": "{band} gave it everything. Unfortunately 'everything' was not quite enough." },
+    { "grade": "fail", "text": "The sound engineer was seen quietly apologising to the speakers." },
+
+    { "grade": "poor", "text": "{band} got through {song} with grit, determination and about {accuracy} of the right notes." },
+    { "grade": "poor", "text": "There were moments in {city} last night. Some of them were even good." },
+    { "grade": "poor", "text": "A wobbly set, but the drummer's hair was magnificent throughout." },
+    { "grade": "poor", "text": "{band} are clearly still finding their feet. Several times. Mid-song." },
+    { "grade": "poor", "text": "We admired the enthusiasm. We admired it from slightly further back as the night went on." },
+    { "grade": "poor", "text": "{song} was played. That much we can confirm." },
+    { "grade": "poor", "text": "Rough around the edges, and in the middle, but the crowd in {city} cheered anyway. Bless them." },
+    { "grade": "poor", "text": "Two stars, and one of them is for the merch table." },
+    { "grade": "poor", "text": "{band} have potential. Tonight, the potential stayed mostly potential." },
+
+    { "grade": "ok", "text": "A perfectly solid night out in {city}. Nobody cried, nobody left. Bring snacks." },
+    { "grade": "ok", "text": "{band} delivered {song} with {accuracy} accuracy and the confidence of a band that has paid for its van." },
+    { "grade": "ok", "text": "Decent. Professional. The bassist smiled once, which we're told is a record." },
+    { "grade": "ok", "text": "Not a game-changer, but a very respectable Tuesday-night-changer." },
+    { "grade": "ok", "text": "{band} are tight in places and loose in others, like a good pair of jeans." },
+    { "grade": "ok", "text": "The crowd sang along to {song}. Only the chorus, but enthusiastically." },
+    { "grade": "ok", "text": "Three stars, and the promise of a fourth if they ever fix that one bridge." },
+    { "grade": "ok", "text": "{city} got its money's worth, with a little change left over for chips." },
+    { "grade": "ok", "text": "A tidy set from {band}. We expect bigger things, and possibly a bigger van." },
+
+    { "grade": "good", "text": "{band} owned the room in {city}. {song} was a genuine highlight." },
+    { "grade": "good", "text": "Tight, loud and grinning ear to ear: {band} are the real deal." },
+    { "grade": "good", "text": "{accuracy} accuracy and a crowd that refused to go home. Strong stuff." },
+    { "grade": "good", "text": "We came for one song and stayed for all of them. Even the slow one." },
+    { "grade": "good", "text": "{song} hit like a friendly freight train. In a good way." },
+    { "grade": "good", "text": "The kind of gig you tell your friends about, then exaggerate slightly." },
+    { "grade": "good", "text": "{band} made {city} jump. Literally. The floor is being inspected." },
+    { "grade": "good", "text": "Four stars. The fifth was in the post but got held up at customs." },
+    { "grade": "good", "text": "A confident, joyful set. {band} are going places, and the places are getting bigger." },
+    { "grade": "good", "text": "If {band} keep this up, {rival} should start practising. A lot." },
+
+    { "grade": "great", "text": "Five stars. {band} tore the roof off in {city}, and the roof has agreed to stay off." },
+    { "grade": "great", "text": "{song} at {accuracy} accuracy was the best thing we've heard all year. Possibly all decade." },
+    { "grade": "great", "text": "Pure electricity. Three people fainted and one of them was our photographer." },
+    { "grade": "great", "text": "{band} are the band your favourite band is nervous about." },
+    { "grade": "great", "text": "We ran out of superlatives halfway through {song}, so we borrowed some from the sports section." },
+    { "grade": "great", "text": "A flawless, joyous, sweaty triumph. {city} will be talking about this for years." },
+    { "grade": "great", "text": "{band} didn't play {city}. They conquered it, then politely tidied up." },
+    { "grade": "great", "text": "The best gig in {city} since records began. And records began ages ago." },
+    { "grade": "great", "text": "If you weren't there, we're sorry. If you were, you're probably still hoarse." },
+    { "grade": "great", "text": "Somewhere, {rival} just felt a chill and they don't know why." },
+
+    { "grade": "fc", "text": "Not one note dropped. Not one. We checked twice. {band} are machines with excellent hair." },
+    { "grade": "fc", "text": "A full combo on {song} in front of a screaming {city} crowd. Frame this review." },
+    { "grade": "fc", "text": "Perfect. Clinically, terrifyingly, gloriously perfect." },
+    { "grade": "fc", "text": "{band} played every single note of {song}. Every. Single. One. Scientists are baffled." },
+    { "grade": "fc", "text": "We tried to find a mistake so this review would be more balanced. We failed." },
+    { "grade": "fc", "text": "Flawless from first count-in to last cymbal. {rival} have reportedly gone back to music school." },
+    { "grade": "fc", "text": "A full combo show in {city}. The local music shop has sold out of everything." },
+
+    { "grade": "rehearsed", "text": "You can tell they rehearsed {song}: it was tighter than a new drum skin." },
+    { "grade": "rehearsed", "text": "Clearly drilled to perfection in some damp rehearsal room. It paid off." },
+    { "grade": "rehearsed", "text": "The rehearsal hours showed. So did the matching sweatbands." },
+    { "grade": "rehearsed", "text": "{song} had the polish of a band that practised instead of going to the pub. Respect." },
+    { "grade": "rehearsed", "text": "Every change in {song} landed exactly where it should. Homework: done." }
+  ],
+
+  "cards": [
+    // ------------------------------------------------------------------ chapter intros (one per chapter)
+    {
+      "id": "intro-1", "kind": "intro", "title": "Chapter 1: Hometown",
+      "text": "{band} have been practising in a garage that smells of motor oil and ambition. Tonight is the first paid show, at a bar in {city} that promises 'exposure' and two free drink tokens each.",
+      "when": { "chapters": [1, 1] },
+      "choices": [ { "text": "Plug in and go", "result": "The amp hums. The landlord's cat looks unimpressed. It's a start." } ]
+    },
+    {
+      "id": "intro-2", "kind": "intro", "title": "Chapter 2: National",
+      "text": "{band} have bought a van. Technically. It has three working doors and a cassette stuck in the player. Word on the circuit is that another band is working the same towns: {rival}.",
+      "when": { "chapters": [2, 2] },
+      "choices": [ { "text": "Hit the road", "result": "The cassette plays the same song for 600 km. It becomes your unofficial anthem." } ]
+    },
+    {
+      "id": "intro-3", "kind": "intro", "title": "Chapter 3: Neighbours",
+      "text": "Passports! {band} are crossing a border for the first time. The guard asks what you do. 'Musicians,' you say. He sighs like he's heard that one before.",
+      "when": { "chapters": [3, 3] },
+      "choices": [ { "text": "Show the passports", "result": "He stamps them with what can only be described as reluctant flair. Welcome to {country}." } ]
+    },
+    {
+      "id": "intro-4", "kind": "intro", "title": "Chapter 4: Continental",
+      "text": "Someone made up a dance to one of your choruses and now it's everywhere. Somebody's nan did it on the evening news. Record labels have started phoning.",
+      "when": { "chapters": [4, 4] },
+      "choices": [ { "text": "Answer the phone", "result": "It's a wrong number. Then it rings again, and this time it isn't." } ]
+    },
+    {
+      "id": "intro-5", "kind": "intro", "title": "Chapter 5: Overseas",
+      "text": "The venues have balconies now. Balconies! There are people whose whole job is handing you towels. {rival} keep turning up at the same airports, which is definitely not a coincidence.",
+      "when": { "chapters": [5, 5] },
+      "choices": [ { "text": "Accept a towel", "result": "It's fluffy. It's warm. It's the best day of the drummer's life." } ]
+    },
+    {
+      "id": "intro-6", "kind": "intro", "title": "Chapter 6: World Headliner",
+      "text": "Your faces are on the side of a bus. Not your bus, a city bus, as an advert. {band} are headlining stadiums, and Midge has started crying at soundchecks.",
+      "when": { "chapters": [6, 6] },
+      "choices": [ { "text": "One last leg. Let's go.", "result": "Somewhere, a garage that smells of motor oil is very proud of you." } ]
+    },
+
+    // ------------------------------------------------------------------ mid-chapter decisions
+    {
+      "id": "decision-1", "kind": "decision", "title": "Meet the manager",
+      "text": "After soundcheck a woman in a sequinned blazer corners you. 'Midge Plunkett. I manage bands. Well, a band. Well, my nephew's band, once.' She wants fifteen percent and a lanyard.",
+      "when": { "chapters": [1, 1] },
+      "choices": [
+        { "text": "Sign with Midge", "result": "Midge books you a 6 a.m. radio slot immediately. Three people hear it. Two become fans.",
+          "effects": { "fans": 25, "setFlags": ["manager_midge"] } },
+        { "text": "Stay DIY", "result": "You keep every penny. You also keep every spreadsheet, invoice and parking fine.",
+          "effects": { "money": 100, "setFlags": ["diy"] } },
+        { "text": "Pay Midge {money} for a trial week", "cost": 100, "result": "Midge gets you a write-up in the local paper and a slightly alarming amount of glitter.",
+          "effects": { "fans": 50, "setFlags": ["manager_midge"] } }
+      ]
+    },
+    {
+      "id": "decision-2", "kind": "decision", "title": "Who headlines?",
+      "text": "{rival} are on the same bill in {city} tonight and they've already put their name at the top of the poster. In glitter pen.",
+      "when": { "chapters": [2, 2] },
+      "choices": [
+        { "text": "Let them headline. Be gracious.", "result": "They play forty minutes over time. The eleven people left adore you for being so nice about it.",
+          "effects": { "fans": 10, "rivalFans": 40, "setFlags": ["gracious"] } },
+        { "text": "Insist on headlining", "result": "{rival} sulk. Their drummer vows revenge online. It gets four likes.",
+          "effects": { "fans": 30, "rivalFans": -20, "setFlags": ["rivalry_on"] } },
+        { "text": "Settle it with a soundcheck duel (adds a gig event tonight)", "result": "You win the duel, but the stage gremlins were watching.",
+          "effects": { "fans": 60, "rivalFans": -30, "addEvent": "any", "setFlags": ["rivalry_on"] } }
+      ]
+    },
+    {
+      "id": "decision-3", "kind": "decision", "title": "The festival call",
+      "text": "A promoter phones: Puddlefest wants {band} on the side stage. It's next to the falafel tent and the main stage generator. It's an honour, apparently.",
+      "when": { "chapters": [3, 3] },
+      "choices": [
+        { "text": "Take the side-stage slot (a bonus song at the next show)", "result": "You play to a field of people eating falafel. They chew in time. Glorious.",
+          "effects": { "fans": 40, "extraSong": true, "setFlags": ["festival_played"] } },
+        { "text": "Hold out for a proper slot", "result": "Your fan numbers impress the promoter. Main stage, 2 p.m., right after the yodelling choir.",
+          "when": { "minFans": 150 }, "effects": { "fans": 120, "setFlags": ["festival_played"] } },
+        { "text": "Decline. You need sleep.", "result": "You sleep for fourteen hours. The bassist wakes up a changed person.",
+          "effects": { "money": 50 } }
+      ]
+    },
+    {
+      "id": "decision-4", "kind": "decision", "title": "Record label interest",
+      "text": "Two labels want {band}. Gigantic Records offers a big advance and a man called Chad. Tiny Tapes offers creative control and a free tote bag.",
+      "when": { "chapters": [4, 4] },
+      "choices": [
+        { "text": "Sign with Gigantic Records", "result": "The advance clears. Chad has notes. Chad always has notes.",
+          "effects": { "money": 700, "fans": 40, "setFlags": ["label_major"] } },
+        { "text": "Sign with Tiny Tapes", "result": "The tote bag is excellent. The fans love that you stayed indie.",
+          "effects": { "fans": 140, "setFlags": ["label_indie"] } },
+        { "text": "Stay unsigned", "result": "Freedom! Also: no money. But freedom!",
+          "effects": { "fans": 30, "setFlags": ["unsigned"] } }
+      ]
+    },
+    {
+      "id": "decision-5", "kind": "decision", "title": "The rival gets dirty",
+      "text": "Someone has been telling the press that {band} mime their shows. Someone with glitter pen on their fingers. It's {rival}, obviously.",
+      "when": { "chapters": [5, 5] },
+      "choices": [
+        { "text": "Hire a lawyer to set the record straight ({money})", "cost": 300, "result": "The lawyer writes a very stern letter. {rival} issue a very sorry apology.",
+          "effects": { "fans": 60, "rivalFans": -120, "setFlags": ["rival_exposed"] } },
+        { "text": "Take the high road", "result": "You say nothing and play brilliantly. Classy. The papers notice.",
+          "effects": { "fans": 40, "setFlags": ["high_road"] } },
+        { "text": "Prank them back: confetti in their smoke machine", "result": "Their big entrance becomes a birthday party. The internet is delighted.",
+          "effects": { "fans": 30, "rivalFans": -60, "setFlags": ["prank_war"] } }
+      ]
+    },
+    {
+      "id": "decision-6", "kind": "decision", "title": "The grand finale",
+      "text": "Midge, dabbing her eyes: 'The finale needs something special, darlings. Something people will remember. Something with a budget.'",
+      "when": { "chapters": [6, 6] },
+      "choices": [
+        { "text": "A giant inflatable flamingo ({money})", "cost": 400, "result": "It is forty metres tall and slightly deflated on one side. The crowd loses its mind.",
+          "effects": { "fans": 200, "setFlags": ["flamingo"] } },
+        { "text": "Invite {rival} on stage for the last song", "result": "You hug it out mid-chorus. Everyone cries. Even Chad.",
+          "effects": { "fans": 100, "rivalFans": 100, "setFlags": ["made_peace"] } },
+        { "text": "Keep it about the music", "result": "No gimmicks. Just {band}, a stadium and {song}. Perfect.",
+          "effects": { "fans": 50 } }
+      ]
+    },
+
+    // ------------------------------------------------------------------ stranded (another continent without a plane)
+    {
+      "id": "stranded-van", "kind": "stranded", "title": "Vans don't float",
+      "text": "{band} have arrived on another continent. The van has not. The van is still on the dock back home, looking lost.",
+      "when": { "maxTravel": "van" },
+      "choices": [
+        { "text": "Pay {money} for emergency flights", "cost": 300, "result": "Middle seats, all of you. The drummer sits next to a man who also plays drums. It's a long flight." },
+        { "text": "Take the slow boat", "result": "Three weeks at sea. You write a sea-shanty concept album. Some fans have moved on.",
+          "effects": { "fans": -30 } },
+        { "text": "Hitch a ride on {rival}'s charter", "result": "They let you sit in the back. Next to the toilet. They will mention this.",
+          "effects": { "rivalFans": 40, "setFlags": ["owes_rival"] } }
+      ]
+    },
+    {
+      "id": "stranded-van-raft", "kind": "stranded", "title": "Ocean, meet van",
+      "text": "The ferry company has looked at your van and refused to take it 'on principle'. {band} are on one side of the sea; {city} is on the other.",
+      "when": { "maxTravel": "van" },
+      "choices": [
+        { "text": "Buy last-minute plane tickets ({money})", "cost": 250, "result": "You land with an hour to spare and the drummer's kit in eleven carrier bags." },
+        { "text": "Play a farewell gig at the port (a bonus song at the next show)", "result": "The dock workers love it. You arrive late but popular.",
+          "effects": { "fans": 20, "extraSong": true } },
+        { "text": "Stow away on a cargo ship", "result": "Twelve days among crates of bananas. The fans who waited are very patient.",
+          "effects": { "fans": -25 } }
+      ]
+    },
+    {
+      "id": "stranded-bus", "kind": "stranded", "title": "The bus is on the wrong continent",
+      "text": "The tour bus is a fine vehicle. It is not, however, a boat. It's parked very sadly at a port in {country}... on the wrong side of the ocean.",
+      "when": { "minTravel": "bus", "maxTravel": "bus" },
+      "choices": [
+        { "text": "Ship the bus over ({money})", "cost": 250, "result": "The bus arrives smelling of seaweed. It's never been happier." },
+        { "text": "Rent a tiny local car", "result": "Five musicians, one hatchback, zero legroom. You arrive folded.",
+          "effects": { "fans": -15 } },
+        { "text": "Turn the delay into a beach show (a bonus song at the next show)", "result": "Forty sunbathers and a lifeguard become fans.",
+          "effects": { "fans": 30, "extraSong": true } }
+      ]
+    },
+
+    // ------------------------------------------------------------------ event cards
+    {
+      "id": "van-dies", "kind": "event", "title": "The van dies", "tags": ["travel"],
+      "text": "The van dies just outside {city}. It makes a noise like a sad trombone, then nothing at all.",
+      "when": { "chapters": [2, 6], "maxTravel": "van" },
+      "choices": [
+        { "text": "Pay {money} for repairs", "cost": 300, "result": "The mechanic says the van is 'a miracle of stubbornness'. You agree." },
+        { "text": "Busk in the square while you wait (a bonus song at the next show)", "result": "A crowd gathers. Someone throws a sandwich. In a nice way.",
+          "effects": { "fans": 30, "extraSong": true } },
+        { "text": "Call {rival} for a lift", "result": "They give you a lift. They also play their own album the whole way. Twice. They will mention it.",
+          "effects": { "fans": -10, "rivalFans": 30, "setFlags": ["owes_rival"] } }
+      ]
+    },
+    {
+      "id": "flat-tyre", "kind": "event", "title": "Pop!", "tags": ["travel"],
+      "text": "A tyre blows on the motorway. Everyone looks at the guitarist, who once claimed to 'know cars'.",
+      "when": { "maxTravel": "bus" },
+      "choices": [
+        { "text": "Call roadside help ({money})", "cost": 120, "result": "A man named Dez fixes it in four minutes and asks for a selfie.", "effects": { "fans": 5 } },
+        { "text": "Change it yourselves", "result": "You arrive with oily hands and the guitarist's dignity in tatters.", "effects": { "fans": -5 } },
+        { "text": "Hitch a ride on a hay truck", "result": "You arrive covered in hay. The crowd assumes it's a look. It becomes a look.", "effects": { "fans": 20 } }
+      ]
+    },
+    {
+      "id": "fog-machine", "kind": "event", "title": "Apocalypse setting",
+      "text": "The venue's fog machine is stuck on its highest setting, which the dial labels 'apocalypse'.",
+      "choices": [
+        { "text": "Roll with it (adds Fog on the Highway tonight)", "result": "You can't see the notes. The crowd can't see you. Everyone agrees it was atmospheric.",
+          "effects": { "fans": 40, "addEvent": "fog" } },
+        { "text": "Pay the tech {money} to fix it", "cost": 80, "result": "He hits it with a shoe. It works. He keeps the money." },
+        { "text": "Open the windows", "result": "The fog leaves. So does the warmth. A pigeon comes in and stays for the whole set." }
+      ]
+    },
+    {
+      "id": "broken-strings", "kind": "event", "title": "Snap, snap, snap",
+      "text": "The guitarist breaks a string at soundcheck. Then the spare. Then the spare spare.",
+      "choices": [
+        { "text": "Buy a pack from the shop next door ({money})", "cost": 40, "result": "The shop is also a launderette. The strings smell lovely." },
+        { "text": "Play it anyway with what's left (adds a chart modifier tonight)", "result": "Five strings, maximum attitude.",
+          "effects": { "fans": 40, "addEvent": "chart" } },
+        { "text": "Borrow one from the support act", "result": "It's a bass string. You make it work. Mostly." }
+      ]
+    },
+    {
+      "id": "superfan-tattoo", "kind": "event", "title": "Dedication",
+      "text": "A superfan has the {band} logo tattooed on their forearm. It's spelled slightly wrong.",
+      "choices": [
+        { "text": "Give them a backstage pass", "result": "They cry, then hug the drummer for an uncomfortably long time.", "effects": { "fans": 30 } },
+        { "text": "Sign next to the tattoo", "result": "Now it's a collector's item. With a typo.", "effects": { "fans": 20 } },
+        { "text": "Gently suggest a correction", "result": "They say the typo is 'the original spelling'. Respect.", "effects": { "fans": 5 } }
+      ]
+    },
+    {
+      "id": "early-radio", "kind": "event", "title": "Good morning, {city}!",
+      "text": "Local radio wants an interview. At 7 a.m. With 'a bit of energy, yeah?'",
+      "choices": [
+        { "text": "Do it, groggy but game", "result": "You say 'yeah' fifty-one times. Listeners find it charming.", "effects": { "fans": 40 } },
+        { "text": "Send the drummer alone", "result": "He talks about sandwiches for twenty minutes. Strangely, the phones light up.", "effects": { "fans": 20 } },
+        { "text": "Sleep in", "result": "You sleep. It's wonderful. Nobody hears about you, but you feel fantastic." }
+      ]
+    },
+    {
+      "id": "power-flicker", "kind": "event", "title": "Flicker",
+      "text": "The venue's power keeps flickering. The owner says it's 'probably the kettle'.",
+      "choices": [
+        { "text": "Rent a generator ({money}) and fix tonight's stage mishap", "cost": 150, "result": "The generator is loud but steady. One less thing to worry about.",
+          "effects": { "removeEvent": "mishap" } },
+        { "text": "Embrace the chaos (adds Equipment Malfunction tonight)", "result": "The highway cuts out. The crowd cheers every time. You're a punk band now.",
+          "effects": { "fans": 50, "addEvent": "malfunction" } },
+        { "text": "Ban the kettle", "result": "Mutiny in the green room. But the lights stay on." }
+      ]
+    },
+    {
+      "id": "sleepy-engineer", "kind": "event", "title": "Asleep at the desk",
+      "text": "The house sound engineer is asleep at the mixing desk. He is snoring in what might be a minor key.",
+      "choices": [
+        { "text": "Buy him a coffee ({money})", "cost": 20, "result": "He wakes up, mixes like a wizard, then falls asleep again in the encore.", "effects": { "fans": 10 } },
+        { "text": "Let your sound tech take over (fixes tonight's stage mishap)", "when": { "crew": ["sound"] }, "result": "Your sound tech cracks their knuckles. Everything sounds crisp.",
+          "effects": { "fans": 10, "removeEvent": "mishap" } },
+        { "text": "Mix it yourselves from the stage", "result": "The vocals are very loud. The vocalist is thrilled." }
+      ]
+    },
+    {
+      "id": "merch-typo", "kind": "event", "title": "Limited edition",
+      "text": "The new T-shirts have arrived. They say '{band}' but with a creative typo.",
+      "choices": [
+        { "text": "Sell them as a 'limited edition'", "result": "They sell out. People love a mistake they can wear.", "effects": { "money": 150 } },
+        { "text": "Reprint them properly ({money})", "cost": 150, "result": "Crisp, correct shirts. The fans appreciate the attention to detail.", "effects": { "fans": 25 } },
+        { "text": "Wear them on stage ironically", "result": "Irony is very in this season.", "effects": { "fans": 15 } }
+      ]
+    },
+    {
+      "id": "goat", "kind": "event", "title": "A visitor",
+      "text": "A goat has wandered into the green room. It's eating the rider and shows no sign of leaving.",
+      "when": { "notFlags": ["mascot"] },
+      "choices": [
+        { "text": "Adopt it. Its name is Feedback.", "result": "Feedback joins the band. Feedback has more followers than the bassist by Tuesday.",
+          "effects": { "fans": 30, "setFlags": ["mascot"] } },
+        { "text": "Call the farmer", "result": "The farmer collects Feedback-who-was-never-named and gives you some cheese." },
+        { "text": "Put it on the guest list", "result": "The goat watches the whole show from the balcony. Critics call it 'a discerning listener'.", "effects": { "fans": 10 } }
+      ]
+    },
+    {
+      "id": "goat-setlist", "kind": "event", "title": "Feedback strikes",
+      "text": "Feedback the goat has eaten tonight's setlist. And the backup setlist. And part of the bassist's shoe.",
+      "when": { "flags": ["mascot"] },
+      "choices": [
+        { "text": "Wing it (adds a chart modifier tonight)", "result": "Nobody knows what's coming next. Including the band. Thrilling.",
+          "effects": { "fans": 50, "addEvent": "chart" } },
+        { "text": "Rewrite it from memory", "result": "You remember everything except {song}, which you remember just in time." },
+        { "text": "Hire a goat-sitter ({money})", "cost": 80, "result": "Feedback spends the evening at a petting zoo, living their best life.", "effects": { "fans": 10 } }
+      ]
+    },
+    {
+      "id": "viral-trip", "kind": "event", "title": "Gone viral",
+      "text": "A clip of the bassist tripping over a cable mid-solo is going viral. It has its own remix.",
+      "when": { "chapters": [2, 6], "notFlags": ["viral"] },
+      "choices": [
+        { "text": "Lean in: trip on purpose tonight", "result": "The crowd chants 'TRIP! TRIP! TRIP!' The bassist obliges, with style.",
+          "effects": { "fans": 60, "setFlags": ["viral"] } },
+        { "text": "Release a dignified statement", "result": "'We are aware of the cable.' Somehow this goes viral too.", "effects": { "fans": 20 } },
+        { "text": "Pay {money} to get it taken down", "cost": 150, "result": "This makes it twice as famous. The bassist sighs.", "effects": { "fans": 40 } }
+      ]
+    },
+    {
+      "id": "hotel-mixup", "kind": "event", "title": "Wrong {city}",
+      "text": "The hotel booking is for a town that is also called {city}. It's six hours away.",
+      "choices": [
+        { "text": "Sleep in the van", "result": "It's cosy. It smells of crisps. Nobody sleeps." },
+        { "text": "Book a last-minute room ({money})", "cost": 120, "result": "Clean sheets! A tiny soap! Everyone plays better tonight.", "effects": { "fans": 10 } },
+        { "text": "Crash at a fan's house", "result": "Their mum makes breakfast for everyone and posts about it. Big local news.", "effects": { "fans": 30 } }
+      ]
+    },
+    {
+      "id": "support-cancelled", "kind": "event", "title": "No support act",
+      "text": "The support act cancelled. The promoter is giving you puppy eyes that should be illegal.",
+      "choices": [
+        { "text": "Play longer next time (a bonus song at the next show)", "result": "You promise a longer set next time. The promoter writes it in pen.",
+          "effects": { "fans": 20, "extraSong": true } },
+        { "text": "Let the promoter's nephew do magic tricks", "result": "He makes a coin disappear. Also the crowd's patience.", "effects": { "fans": -5 } },
+        { "text": "Pay a local band {money} to open", "cost": 80, "result": "They're great. Maybe too great. You'll keep an eye on them.", "effects": { "fans": 30 } }
+      ]
+    },
+    {
+      "id": "mystery-skewers", "kind": "event", "title": "Dinner",
+      "text": "The only food near the venue is a truck selling 'mystery skewers'. The mystery is not explained.",
+      "choices": [
+        { "text": "Eat the mystery skewers", "result": "Delicious. Nobody asks questions. Nobody will ever ask questions." },
+        { "text": "Buy everyone a proper meal ({money})", "cost": 60, "result": "Full bellies, happy band, tight set.", "effects": { "fans": 10 } },
+        { "text": "Buy skewers for the whole queue ({money})", "cost": 200, "result": "The queue chants your name between bites.", "effects": { "fans": 60 } }
+      ]
+    },
+    {
+      "id": "lost-sticks", "kind": "event", "title": "Sticks?",
+      "text": "The drummer has lost every single drumstick. Again. Nobody knows how. The drummer least of all.",
+      "choices": [
+        { "text": "Buy new ones ({money})", "cost": 40, "result": "The drummer promises to look after these ones. He has already lost one." },
+        { "text": "Use wooden spoons from the kitchen", "result": "It sounds surprisingly good. A spoon-based fan club forms.", "effects": { "fans": 20 } },
+        { "text": "Borrow some from {rival}", "result": "They lend them, with their logo on. Every photo tonight is an advert for them.",
+          "effects": { "fans": 10, "rivalFans": 20 } }
+      ]
+    },
+    {
+      "id": "downpour", "kind": "event", "title": "Rain",
+      "text": "It's absolutely pouring. The crowd is soaked to the bone and very, very loyal.",
+      "when": { "chapters": [2, 6] },
+      "choices": [
+        { "text": "Play in the rain (adds Hard to See tonight)", "result": "Rain on the screens, rain in your eyes, roaring crowd. Legendary.",
+          "effects": { "fans": 60, "addEvent": "blink" } },
+        { "text": "Hand out bin bags as ponchos ({money})", "cost": 80, "result": "A sea of bin bags, dancing. Strangely beautiful.", "effects": { "fans": 40 } },
+        { "text": "Wait it out", "result": "The rain stops. Half the crowd has gone home to dry off.", "effects": { "fans": -10 } }
+      ]
+    },
+    {
+      "id": "shadow-journalist", "kind": "event", "title": "Fly on the wall",
+      "text": "A journalist wants to shadow {band} for a day 'to capture the real rock and roll lifestyle'.",
+      "choices": [
+        { "text": "Let them", "result": "The article is titled 'Four Hours in a Launderette'. People love it.", "effects": { "fans": 40 } },
+        { "text": "Bribe them with snacks ({money})", "cost": 30, "result": "They describe the band as 'generous, crunchy'.", "effects": { "fans": 20 } },
+        { "text": "Politely decline", "result": "The journalist shadows {rival} instead. It's mostly them complaining." }
+      ]
+    },
+    {
+      "id": "tambourine-winner", "kind": "event", "title": "Contest winner",
+      "text": "A fan won a radio contest to play tambourine with {band} tonight. They have never seen a tambourine.",
+      "choices": [
+        { "text": "Bring them on stage", "result": "They are off the beat, ecstatic, and the best part of the show.", "effects": { "fans": 50 } },
+        { "text": "Give them a signed poster instead", "result": "They frame it. They also frame the envelope.", "effects": { "fans": 10 } },
+        { "text": "Give them a crash course first ({money} for a teacher)", "cost": 60, "result": "They nail it. The teacher signs up as a roadie.", "effects": { "fans": 60 } }
+      ]
+    },
+    {
+      "id": "pyro-permit", "kind": "event", "title": "Permit, please",
+      "text": "The fire marshal would like to see your pyro permit. You'd like to see what a pyro permit looks like.",
+      "when": { "chapters": [4, 6] },
+      "choices": [
+        { "text": "Get one fast ({money})", "cost": 200, "result": "Fire! Safely! The crowd gasps in all the right places.", "effects": { "fans": 60 } },
+        { "text": "Swap the pyro for sparklers", "result": "Very wholesome. A child in the front row calls it 'the best fire'.", "effects": { "fans": 10 } },
+        { "text": "Just use really orange lights", "result": "Basically fire. Legally not fire." }
+      ]
+    },
+    {
+      "id": "amp-smell", "kind": "event", "title": "A smell",
+      "text": "Your amp just made a smell. Not a sound. A smell. Like toast, but worrying.",
+      "choices": [
+        { "text": "Rent a backup amp ({money})", "cost": 100, "result": "The backup is older than the band. It sounds fantastic." },
+        { "text": "Play through it (adds Equipment Malfunction tonight)", "result": "It cuts out at the worst moments. The crowd thinks it's on purpose.",
+          "effects": { "fans": 50, "addEvent": "malfunction" } },
+        { "text": "Ask the venue nicely", "result": "The venue has an amp. It's pink and has a sticker of a horse on it. It works." }
+      ]
+    },
+    {
+      "id": "station-mob", "kind": "event", "title": "Spotted",
+      "text": "A gang of fans spot {band} at the train station in {city}. They have markers. They have plans.",
+      "choices": [
+        { "text": "Sign everything", "result": "Shirts, tickets, one cast and a baguette. All signed.", "effects": { "fans": 30 } },
+        { "text": "Impromptu acoustic song on the platform", "result": "You miss your train. Worth it.", "effects": { "fans": 50, "rivalFans": -10 } },
+        { "text": "Hide behind a vending machine", "result": "It doesn't work. They find you. They're very nice about it." }
+      ]
+    },
+    {
+      "id": "endless-solo", "kind": "event", "title": "Soundcheck",
+      "text": "Soundcheck is running two hours late because the drummer is doing a 'quick' solo.",
+      "choices": [
+        { "text": "Let him finish", "result": "He finishes at doors. The early crowd thinks they got a secret show.", "effects": { "fans": 20 } },
+        { "text": "Unplug him", "result": "He keeps going on an acoustic kit. He will not be stopped." },
+        { "text": "Film it and post it", "result": "'Drummer cannot stop' trends for a day.", "effects": { "fans": 30 } }
+      ]
+    },
+    {
+      "id": "lost-bass", "kind": "event", "title": "Lost luggage",
+      "text": "The airline lost the bass. According to the tracker, it's in a different hemisphere and having a nice time.",
+      "when": { "minTravel": "plane" },
+      "choices": [
+        { "text": "Rent a bass ({money})", "cost": 150, "result": "It's a lovely bass. You consider not getting the old one back." },
+        { "text": "Play the bass parts on a keytar", "result": "Controversial. Iconic.", "effects": { "fans": 25 } },
+        { "text": "Borrow one from a local band (adds a chart modifier tonight)", "result": "It's tuned to something 'experimental'. You adapt.",
+          "effects": { "fans": 40, "addEvent": "chart" } }
+      ]
+    },
+    {
+      "id": "disco-bus", "kind": "event", "title": "Who installed that?",
+      "text": "The tour bus has a disco ball now. Nobody knows who installed it. Nobody is willing to remove it.",
+      "when": { "minTravel": "bus" },
+      "choices": [
+        { "text": "Throw a bus party ({money})", "cost": 80, "result": "The party spills into the car park. Half the car park becomes fans.", "effects": { "fans": 40 } },
+        { "text": "Livestream the disco bus", "result": "Twelve hours of bus disco. Viewers stay for all of it.", "effects": { "fans": 30 } },
+        { "text": "Leave it be", "result": "The disco ball turns, quietly, forever." }
+      ]
+    },
+    {
+      "id": "scenic-route", "kind": "event", "title": "The scenic route", "tags": ["travel"],
+      "text": "The driver took 'the scenic route'. It is very scenic. It is also very, very long.",
+      "when": { "minTravel": "bus", "maxTravel": "bus" },
+      "choices": [
+        { "text": "Busk at the rest stop (a bonus song at the next show)", "result": "Lorry drivers sing along. One cries.", "effects": { "fans": 20, "extraSong": true } },
+        { "text": "Pay for the shortcut ferry ({money})", "cost": 120, "result": "You make it with time for a nap. Bliss." },
+        { "text": "Enjoy the view", "result": "There's a mountain. Then another mountain. The bassist writes a ballad." }
+      ]
+    },
+    {
+      "id": "karaoke-clash", "kind": "event", "title": "Double booked",
+      "text": "The venue is double-booked with karaoke night. The karaoke regulars are not leaving.",
+      "choices": [
+        { "text": "Join forces: karaoke-rock night", "result": "A retired postman sings lead on {song}. Best night of the tour?", "effects": { "fans": 40 } },
+        { "text": "Negotiate the stage time", "result": "You get the stage. They get the bar. Everyone wins, the bar mostly." },
+        { "text": "Buy the regulars a round ({money}) and take the stage", "cost": 100, "result": "They become your loudest fans for exactly one evening.", "effects": { "fans": 30 } }
+      ]
+    },
+    {
+      "id": "exposure-fee", "kind": "event", "title": "Exposure",
+      "text": "The promoter says tonight's fee is 'mostly exposure'. You ask what the other part is. He says 'also exposure'.",
+      "choices": [
+        { "text": "Accept the exposure", "result": "You are, in fairness, quite exposed. Some new fans.", "effects": { "fans": 30 } },
+        { "text": "Let Manager+ handle it", "when": { "crew": ["manager"] }, "result": "Five minutes later the promoter is paying you and apologising.", "effects": { "money": 250 } },
+        { "text": "Threaten to play only ballads", "result": "He pays up immediately. Nobody wants that.", "effects": { "money": 80 } }
+      ]
+    },
+    {
+      "id": "front-row-gran", "kind": "event", "title": "Front row",
+      "text": "Someone's gran is in the front row with earplugs and a homemade sign: 'TOO LOUD. KEEP GOING.'",
+      "choices": [
+        { "text": "Dedicate {song} to her", "result": "She waves the sign the whole time. Everyone films her. She's famous now.", "effects": { "fans": 40 } },
+        { "text": "Bring her on stage", "result": "She steals the show and asks if you need a manager.", "effects": { "fans": 50 } },
+        { "text": "Turn it down a notch", "result": "She boos. Respectfully." }
+      ]
+    },
+    {
+      "id": "twice-please", "kind": "event", "title": "One more time",
+      "text": "A fan begs you to play {song} twice tonight. They've driven nine hours. They have a banner.",
+      "choices": [
+        { "text": "Promise them an extra song (a bonus song at the next show)", "result": "They cry. You cry. The banner is slightly damp.", "effects": { "fans": 30, "extraSong": true } },
+        { "text": "Dedicate it to them", "result": "They film the whole thing with shaking hands.", "effects": { "fans": 20 } },
+        { "text": "Give them a setlist and a hug", "result": "A good hug. A really good hug." }
+      ]
+    },
+    {
+      "id": "lost-voice", "kind": "event", "title": "Croak",
+      "text": "Your singer woke up sounding like a frog with a cold. A cold frog.",
+      "choices": [
+        { "text": "Honey, lemon and a steam tent ({money})", "cost": 30, "result": "The voice returns, smooth as butter." },
+        { "text": "Let the crowd sing the choruses", "result": "The crowd is LOUD. They know every word. Even the ones you made up.", "effects": { "fans": 40 } },
+        { "text": "Lean into the frog voice", "result": "Critics call it 'bold'. The frogs approve." }
+      ]
+    },
+    {
+      "id": "gum-sponsor", "kind": "event", "title": "Sponsorship",
+      "text": "Chompo Energy Gum wants to sponsor {band}'s tour diary. You'd have to chew it on camera. It tastes like a battery.",
+      "when": { "chapters": [2, 6] },
+      "choices": [
+        { "text": "Take the deal", "result": "Your jaw hurts but your wallet doesn't.", "effects": { "money": 250, "fans": -10 } },
+        { "text": "Refuse. Art is pure.", "result": "Fans admire your integrity. Your jaw admires it too.", "effects": { "fans": 25 } },
+        { "text": "Counter-offer: you'll hum their jingle", "result": "They pay half. You hum it at every show. Nobody notices.", "effects": { "money": 120 } }
+      ]
+    },
+    {
+      "id": "drum-alarm", "kind": "event", "title": "Security", "tags": ["travel"],
+      "text": "The drum kit set off every alarm at airport security. The cymbals are being questioned separately.",
+      "when": { "minTravel": "plane" },
+      "choices": [
+        { "text": "Explain patiently", "result": "Two hours later the kit is released without charge.", "effects": { "fans": -5 } },
+        { "text": "Play a quick fill for the guards", "result": "They ask for an encore. You make your flight. Just.", "effects": { "fans": 20 } },
+        { "text": "Pay for priority screening ({money})", "cost": 100, "result": "Smooth. Swift. The cymbals have no comment." }
+      ]
+    },
+    {
+      "id": "heatwave", "kind": "event", "title": "Heatwave",
+      "text": "It's forty degrees and the stage has no shade. The keyboard is starting to melt slightly.",
+      "when": { "chapters": [3, 6] },
+      "choices": [
+        { "text": "Buy fans for the fans ({money})", "cost": 120, "result": "Thousands of paper fans, flapping in time. Gorgeous.", "effects": { "fans": 50 } },
+        { "text": "Hose down the front rows", "result": "Screams of delight. And one of complaint, from a man in suede.", "effects": { "fans": 30 } },
+        { "text": "Play it fast to finish sooner (adds a chart modifier tonight)", "result": "Faster, wilder, sweatier. The crowd loves it.", "effects": { "fans": 40, "addEvent": "chart" } }
+      ]
+    },
+    {
+      "id": "experimental-strings", "kind": "event", "title": "Experimental",
+      "text": "Your guitar tech re-strung everything with 'experimental' strings from a very small company.",
+      "when": { "crew": ["guitar"] },
+      "choices": [
+        { "text": "Trust the tech (fixes tonight's chart modifier)", "result": "They're incredible. Everything plays exactly as written.", "effects": { "removeEvent": "chart" } },
+        { "text": "Go back to the old strings", "result": "The tech sulks, but only a bit." },
+        { "text": "Sell the idea to other bands", "result": "The small company sends you a thank-you cheque.", "effects": { "money": 100 } }
+      ]
+    },
+    {
+      "id": "monitor-meltdown", "kind": "event", "title": "Monitors",
+      "text": "The stage monitors are only playing the hold music from a nearby dentist's office.",
+      "choices": [
+        { "text": "Your sound tech re-patches everything (fixes tonight's stage mishap)", "when": { "crew": ["sound"] }, "result": "Two minutes, one cable, total silence from the dentist. Perfect.",
+          "effects": { "removeEvent": "mishap" } },
+        { "text": "Play along to the hold music", "result": "A smooth jazz intro to a rock song. Strangely, it works.", "effects": { "fans": 20 } },
+        { "text": "Play from memory", "result": "You can't hear yourselves. You're fine. Probably." }
+      ]
+    },
+    {
+      "id": "rehearsal-room", "kind": "event", "title": "A free room",
+      "text": "A music school in {city} offers {band} their rehearsal room for the afternoon, in exchange for a talk to the students.",
+      "choices": [
+        { "text": "Give the talk", "result": "The students ask excellent questions. Mostly about the van.", "effects": { "fans": 30 } },
+        { "text": "Give the talk and a mini-gig", "result": "The students form four new bands on the spot.", "effects": { "fans": 45 } },
+        { "text": "Politely pass", "result": "You spend the afternoon at a museum of spoons. Unexpectedly moving." }
+      ]
+    },
+    {
+      "id": "costume-crisis", "kind": "event", "title": "Wardrobe",
+      "text": "The stage outfits came back from the laundry three sizes smaller.",
+      "choices": [
+        { "text": "Wear them anyway", "result": "Very tight. Very shiny. The crowd is extremely supportive.", "effects": { "fans": 30, "setFlags": ["tight_outfits"] } },
+        { "text": "Buy new outfits ({money})", "cost": 150, "result": "Matching jumpsuits. You look like a cool airline.", "effects": { "fans": 25 } },
+        { "text": "Play in pyjamas", "result": "Cosy rock is a genre now. You invented it." }
+      ]
+    },
+
+    // ------------------------------------------------------------------ light-show cards (need a lighting designer)
+    {
+      "id": "lights-lasers", "kind": "event", "title": "The big lasers", "tags": ["lights"],
+      "text": "Your lighting designer wants to try 'the big lasers'. They're holding the plug with a worrying smile.",
+      "when": { "crew": ["lighting"] },
+      "choices": [
+        { "text": "Go full lasers ({money})", "cost": 150, "result": "Green beams slice the air. Three planes reroute. Worth it.", "effects": { "fans": 80 } },
+        { "text": "Lasers and fog (adds Fog on the Highway tonight)", "result": "It's like playing inside a sci-fi film. A very foggy one.",
+          "effects": { "fans": 100, "addEvent": "fog" } },
+        { "text": "Mood lighting only", "result": "Tasteful. Moody. One person says 'ooh'.", "effects": { "fans": 10 } }
+      ]
+    },
+    {
+      "id": "lights-spotlight", "kind": "event", "title": "Spotlight", "tags": ["lights"],
+      "text": "Your lighting designer asks: 'What if the drummer had his own spotlight?' The drummer, immediately: 'Yes.'",
+      "when": { "crew": ["lighting"] },
+      "choices": [
+        { "text": "Give the drummer his moment", "result": "Best drum solo of his life. He won't stop talking about it.", "effects": { "fans": 40 } },
+        { "text": "Spotlight on the crowd instead", "result": "A fan proposes under the spotlight. She says yes. Everyone loses it.", "effects": { "fans": 60 } },
+        { "text": "No spotlights, please", "result": "The drummer sulks behind the kit. You can still hear it." }
+      ]
+    },
+    {
+      "id": "lights-blackout", "kind": "event", "title": "The drop", "tags": ["lights"],
+      "text": "The lighting designer has planned a full blackout right before the last chorus of {song}. 'Trust me,' they say.",
+      "when": { "crew": ["lighting"], "chapters": [2, 6] },
+      "choices": [
+        { "text": "Trust them (adds Hard to See tonight)", "result": "Darkness. Silence. Then: everything at once. The crowd screams.",
+          "effects": { "fans": 80, "addEvent": "blink" } },
+        { "text": "A gentle dim instead", "result": "Lovely. Sensible. The lighting designer says 'fine' in a way that isn't fine.", "effects": { "fans": 15 } },
+        { "text": "Let the crowd's phone lights do it", "result": "A sea of tiny stars. Gorgeous.", "effects": { "fans": 35 } }
+      ]
+    },
+    {
+      "id": "lights-review", "kind": "event", "title": "The lights got a review", "tags": ["lights"],
+      "text": "A paper has reviewed your light show separately from your music. It got one more star than you did.",
+      "when": { "crew": ["lighting"], "chapters": [3, 6] },
+      "choices": [
+        { "text": "Give the lighting designer a raise ({money})", "cost": 100, "result": "They are delighted, and design you a logo made of light.", "effects": { "fans": 50 } },
+        { "text": "Frame the review", "result": "It hangs in the bus. You stare at it sometimes.", "effects": { "fans": 10 } },
+        { "text": "Play better than the lights tonight", "result": "Challenge accepted." }
+      ]
+    },
+
+    // ------------------------------------------------------------------ rival encounters
+    {
+      "id": "rival-posters", "kind": "rival", "title": "Poster war",
+      "text": "{rival} have pasted their posters over all of yours in {city}. Every. Single. One.",
+      "choices": [
+        { "text": "Paste yours back on top ({money})", "cost": 40, "result": "By morning the wall is twelve posters thick and structurally significant.",
+          "effects": { "fans": 30, "rivalFans": -20 } },
+        { "text": "Draw moustaches on theirs", "result": "Petty. Effective. Hilarious.", "effects": { "fans": 10, "rivalFans": -10 } },
+        { "text": "Rise above it", "result": "You rise. Slightly. You still look at the moustache-less posters with longing." }
+      ]
+    },
+    {
+      "id": "rival-the-lift", "kind": "rival", "title": "About that lift...",
+      "text": "{rival}'s singer mentions, loudly, at the bar, that they 'gave {band} a lift that one time'. They mention it again. And again.",
+      "when": { "flags": ["owes_rival"] },
+      "choices": [
+        { "text": "Buy them a drink to settle the debt ({money})", "cost": 40, "result": "They accept the drink and the debt is officially, legally, over.",
+          "effects": { "clearFlags": ["owes_rival"] } },
+        { "text": "Thank them publicly on stage", "result": "Gracious! The crowd loves it. {rival} love it more.",
+          "effects": { "fans": 20, "rivalFans": 20, "clearFlags": ["owes_rival"] } },
+        { "text": "Pretend you can't hear them", "result": "They get louder. You get better at pretending.", "effects": { "fans": -5 } }
+      ]
+    },
+    {
+      "id": "rival-nice", "kind": "rival", "title": "'Nice'",
+      "text": "In an interview, {rival} described {band}'s music as 'nice'. Just 'nice'. Then they laughed.",
+      "choices": [
+        { "text": "Answer with a diss track (a bonus song at the next show)", "result": "It's called 'Nice'. It is not nice. It's brilliant.",
+          "effects": { "fans": 30, "rivalFans": -20, "extraSong": true } },
+        { "text": "Agree. You are nice.", "result": "'Nice' merch sells out. Being nice is cool now.", "effects": { "fans": 25 } },
+        { "text": "Ignore it", "result": "Nobody reads that magazine anyway. Well. Some people." }
+      ]
+    },
+    {
+      "id": "rival-hotel", "kind": "rival", "title": "Neighbours from the other band",
+      "text": "{rival} are in the room next door. It's 3 a.m. They're having a pillow fight that sounds like a war.",
+      "choices": [
+        { "text": "Join the pillow fight", "result": "You win. Decisively. Someone films it. {rival} are mortified.",
+          "effects": { "fans": 30, "rivalFans": -20 } },
+        { "text": "Complain to reception", "result": "Reception moves you to a room next to the lift. It dings all night." },
+        { "text": "Play a lullaby through the wall", "result": "They fall asleep. You've never felt more powerful.", "effects": { "fans": 10 } }
+      ]
+    },
+    {
+      "id": "rival-roadie", "kind": "rival", "title": "Poached",
+      "text": "{rival} have poached one of your roadies by promising them a hot tub on their bus.",
+      "when": { "chapters": [3, 6] },
+      "choices": [
+        { "text": "Counter-offer: a bigger hot tub ({money})", "cost": 120, "result": "The roadie returns, slightly pruney and very loyal.", "effects": { "rivalFans": -10 } },
+        { "text": "Wish them well", "result": "They send a postcard from the hot tub. It's damp." },
+        { "text": "Steal their roadie back, plus one", "result": "Now you have two roadies and they have a hot tub with no one in it.",
+          "effects": { "fans": 20, "rivalFans": -20 } }
+      ]
+    },
+    {
+      "id": "rival-amp", "kind": "rival", "title": "Borrowed amp",
+      "text": "{rival} borrowed your amp last week. It came back... different. It hums their song now.",
+      "choices": [
+        { "text": "Use it anyway (adds Equipment Malfunction tonight)", "result": "It cuts out every time you play better than them. Suspicious.",
+          "effects": { "fans": 40, "addEvent": "malfunction" } },
+        { "text": "Get it fixed ({money})", "cost": 80, "result": "The repair person finds a sticker inside that says 'nice'. Hmm." },
+        { "text": "Use the venue's amp", "result": "It's fine. Fine is fine." }
+      ]
+    },
+    {
+      "id": "rival-collab", "kind": "rival", "title": "A joint single?",
+      "text": "{rival} propose a joint single. Their idea: a sea shanty, but as a lullaby, but heavy.",
+      "when": { "chapters": [3, 6] },
+      "choices": [
+        { "text": "Record it", "result": "It's absolutely bizarre and both fan bases love it.", "effects": { "fans": 60, "rivalFans": 60, "setFlags": ["shanty"] } },
+        { "text": "Record it, then release your own version first", "result": "Ruthless. Effective. Your version charts. Theirs doesn't.",
+          "effects": { "fans": 50, "rivalFans": -30, "setFlags": ["shanty"] } },
+        { "text": "Decline", "result": "They release it alone. It's... certainly a song." }
+      ]
+    },
+
+    // ------------------------------------------------------------------ battle gig encounters
+    {
+      "id": "battle-street", "kind": "battle", "title": "Battle of the bands",
+      "text": "{rival} are playing across the street tonight. Whoever puts on the better show wins {city}. Beat their score and their fans are yours.",
+      "choices": [
+        { "text": "Hype it up online", "result": "The hashtag trends locally. Both queues stretch round the block.", "effects": { "fans": 20 } },
+        { "text": "Pay the DJ to play your songs between sets ({money})", "cost": 80, "result": "The whole street hears your chorus. Twice.", "effects": { "fans": 40 } },
+        { "text": "Let the music do the talking", "result": "Cool, calm, devastating. Hopefully." }
+      ]
+    },
+    {
+      "id": "battle-gauntlet", "kind": "battle", "title": "The gauntlet",
+      "text": "{rival} challenge you: whoever gets the better show rating tonight takes the city's fans. Their drummer is doing push-ups in the car park.",
+      "choices": [
+        { "text": "Accept with a firm handshake", "result": "Very sporting. Their handshake is weirdly damp." },
+        { "text": "Accept with a dramatic glove slap", "result": "Nobody has a glove, so you slap with a sock. It's iconic.", "effects": { "fans": 20, "rivalFans": 10 } },
+        { "text": "Raise the stakes: a tougher chart (adds a gig event tonight)", "result": "Bold. The crowd senses danger and loves it.",
+          "effects": { "fans": 60, "addEvent": "any" } }
+      ]
+    },
+    {
+      "id": "battle-rematch", "kind": "battle", "title": "The rematch",
+      "text": "It's {rival} again. They've got matching outfits now, and a choreographed entrance. The crowd in {city} is split down the middle.",
+      "when": { "chapters": [3, 6] },
+      "choices": [
+        { "text": "Get matching outfits too ({money})", "cost": 120, "result": "Your outfits are better. Everyone agrees. Even them, quietly.", "effects": { "fans": 40 } },
+        { "text": "Wear the most normal clothes possible", "result": "Anti-fashion. The crowd finds it refreshing.", "effects": { "fans": 20 } },
+        { "text": "Just play", "result": "No gimmicks. Let's see who's better." }
+      ]
+    }
+  ]
+}

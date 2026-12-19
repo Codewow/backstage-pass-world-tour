@@ -187,7 +187,7 @@ Check(Describe(regen) == Describe(a), "plan regenerates from saved inputs");
 // v0 file (no Version, missing lists) migrates.
 var v0 = "{\"Current\":{\"Id\":\"old\",\"Origin\":\"FRA\",\"Seed\":5,\"Stops\":{\"x\":{\"Setlist\":[\"cs_1\"]}}}}";
 var mig = TourSave.FromJson(v0);
-Check(mig.Version == 1 && mig.Current.Stops["x"].Results != null && mig.Current.Instruments.Count == 1 && mig.History != null, "v0 save migrates");
+Check(mig.Version == TourSave.CurrentVersion && mig.Current.Stops["x"].Results != null && mig.Current.Instruments.Count == 1 && mig.History != null, "v0 save migrates");
 bool threw = false;
 try { TourSave.FromJson("{\"Version\":99}"); } catch (NotSupportedException) { threw = true; }
 Check(threw, "newer save version is rejected");
@@ -218,6 +218,377 @@ Check(ModifierCatalog.All.Where(m => m.Kind == ModifierKind.Reimplemented).All(m
 Check(ModifierCatalog.Get(ModifierCatalog.Malfunction) != null, "equipment malfunction exists");
 var drumsOnly = ModifierPicker.Pick(ModifierCatalog.All, new TourStop { Seed = 1, Tier = 1, ModifierCount = 2 }, new[] { BandInstrument.Drums });
 Check(drumsOnly.All(m => m.AppliesTo(new[] { BandInstrument.Drums })), "drums-only band gets no five-fret modifiers");
+
+// ================================================================ story mode
+// ---------------------------------------------------------------- content
+var content = StoryContent.LoadEmbedded();
+var contentProblems = content.Validate();
+Check(contentProblems.Count == 0, "embedded story content is valid: " + string.Join("; ", contentProblems));
+int CountKind(params string[] kinds) => content.Cards.Count(c => kinds.Contains(c.Kind));
+Check(CountKind(CardKinds.Event, CardKinds.Stranded) >= 38, $"about 40 event cards ({CountKind(CardKinds.Event, CardKinds.Stranded)})");
+Check(CountKind(CardKinds.Intro, CardKinds.Decision) == 12, $"12 chapter cards ({CountKind(CardKinds.Intro, CardKinds.Decision)})");
+Check(CountKind(CardKinds.Rival, CardKinds.Battle) == 10, $"10 rival encounters ({CountKind(CardKinds.Rival, CardKinds.Battle)})");
+Check(content.Reviews.Count >= 60, $"about 60 review lines ({content.Reviews.Count})");
+Check(content.Outlets.Count >= 10 && content.RivalNames.First.Count >= 10 && content.RivalNames.Second.Count >= 10 && content.Tips.Count >= 10, "outlets, rival names and tips");
+for (int chn = 1; chn <= 6; chn++)
+{
+    int n = chn;
+    Check(content.Cards.Any(c => c.Kind == CardKinds.Intro && c.When?.Chapters?[0] <= n && c.When.Chapters[1] >= n), $"intro card for chapter {n}");
+    Check(content.Cards.Any(c => c.Kind == CardKinds.Decision && c.When?.Chapters?[0] <= n && c.When.Chapters[1] >= n), $"decision card for chapter {n}");
+}
+var placeholderOk = new HashSet<string> { "band", "city", "country", "rival", "song", "money", "fans", "accuracy" };
+IEnumerable<string> Texts()
+{
+    foreach (var c in content.Cards) { yield return c.Title; yield return c.Text; foreach (var ch in c.Choices) { yield return ch.Text; yield return ch.Result; } }
+    foreach (var r in content.Reviews) yield return r.Text;
+    foreach (var t in content.Tips) yield return t.Text;
+}
+var badPlaceholders = Texts().Where(t => t != null).SelectMany(t => System.Text.RegularExpressions.Regex.Matches(t, @"\{(\w+)\}").Select(m => m.Groups[1].Value)).Where(k => !placeholderOk.Contains(k)).Distinct().ToList();
+Check(badPlaceholders.Count == 0, "only known placeholders: " + string.Join(",", badPlaceholders));
+Check(content.Cards.All(c => c.Choices.Any(StoryContent.IsFallback)), "every card has a free, unconditional way out");
+Check(StoryVars.Fill("{band} in {city} with {rival}: {money}/{fans} {unknown} {", new StoryVars { Band = "B", City = "C", Rival = "R", Money = 1200, Fans = 5 }) == "B in C with R: 1,200/5 {unknown} {", "placeholders filled, unknown kept");
+
+// Overrides: same id replaces, new cards are added, bad cards are dropped.
+var extra = StoryContent.Parse("{ \"cards\": [ { \"id\": \"goat\", \"kind\": \"event\", \"text\": \"New goat\", \"choices\": [ {\"text\":\"a\"}, {\"text\":\"b\"} ] }," +
+                               " { \"id\": \"broken\", \"kind\": \"event\", \"text\": \"x\", \"choices\": [ {\"text\":\"pay\", \"cost\": 5}, {\"text\":\"add\", \"effects\": {\"addEvent\":\"chart\"}} ] }," +
+                               " { \"id\": \"weird-event\", \"kind\": \"event\", \"text\": \"x\", \"choices\": [ {\"text\":\"a\"}, {\"text\":\"b\", \"effects\": {\"addEvent\":\"nope\"}} ] } ], \"outlets\": [\"Test Weekly\"] }");
+var merged = StoryContent.LoadEmbedded();
+int before = merged.Cards.Count;
+merged.Merge(extra);
+Check(merged.Cards.First(c => c.Id == "goat").Text == "New goat" && merged.Cards.Count == before + 2, "override replaces by id and appends new cards");
+Check(merged.DropInvalid() == 2 && !merged.Cards.Any(c => c.Id == "broken" || c.Id == "weird-event"), "invalid override cards dropped (no free way out / unknown event)");
+Check(merged.Outlets.Contains("Test Weekly"), "override adds outlets");
+
+// ---------------------------------------------------------------- chapters and roles
+Check(Enumerable.Range(0, 6).Select(l => StoryEngine.Chapter(l, 6)).SequenceEqual(new[] { 1, 2, 3, 4, 5, 6 }), "six regions = six chapters");
+Check(StoryEngine.Chapter(0, 1) == 1 && StoryEngine.Chapter(0, 3) == 1 && StoryEngine.Chapter(2, 3) == 6 && StoryEngine.Chapter(19, 20) == 6, "other tour lengths spread over the chapters");
+var battleIds = StoryEngine.BattleStops(a);
+Check(battleIds.Count == 2 && battleIds.All(id => a.Find(id) is { Number: > 0, Finale: false }), "two battle gigs, never the first stop or finale");
+Check(a.Legs.All(l => StoryEngine.IsHeadline(a, l.Stops[^1]) && l.Stops.Take(l.Stops.Count - 1).All(x => !StoryEngine.IsHeadline(a, x))), "last stop of each region is the headline show");
+
+// ---------------------------------------------------------------- venue gating
+var gate = new TourState();
+var arenaStop = new TourStop { Id = "g", Region = "R1", Size = VenueSize.Arena, Tier = 0.6 };
+Check(StoryEngine.BookedSize(gate, arenaStop) == VenueSize.Club, "no fans: an arena stop becomes a club");
+gate.Fans["R1"] = 200;
+Check(StoryEngine.BookedSize(gate, arenaStop) == VenueSize.Theater, "some fans: theater");
+gate.Fans["R1"] = 5000;
+Check(StoryEngine.BookedSize(gate, arenaStop) == VenueSize.Arena, "planned size is the cap");
+Check(StoryEngine.BookedSize(gate, arenaStop, StoryEngine.Safe) == VenueSize.Theater, "safe offer is one size smaller");
+Check(StoryEngine.BookedSize(new TourState(), arenaStop, StoryEngine.Risky) == VenueSize.Arena, "risky festival slot ignores the fan cap");
+Check(StoryEngine.BookedSize(new TourState(), new TourStop { Size = VenueSize.Stadium, Finale = true }) == VenueSize.Stadium, "finale is always a stadium");
+gate.Fans["R2"] = 3000; gate.Fans["R1"] = 0;
+Check(StoryEngine.BookedSize(gate, arenaStop) == VenueSize.Arena, "fans elsewhere count a third (3000/3 = 1000 -> arena)");
+
+// ---------------------------------------------------------------- money never negative
+var wallet = new TourState { Money = 100 };
+Check(!StoryEngine.TrySpend(wallet, 150) && wallet.Money == 100, "can't spend more than you have");
+Check(!StoryEngine.TrySpend(wallet, -50) && wallet.Money == 100, "negative spend refused");
+Check(StoryEngine.TrySpend(wallet, 100) && wallet.Money == 0, "spend to zero");
+Check(StoryEngine.Hire(wallet, Crew.Sound) != null && wallet.Crew.Count == 0 && wallet.Money == 0, "unaffordable crew not hired");
+Check(StoryEngine.Upgrade(wallet) != null && wallet.Travel == TravelMode.Van, "unaffordable travel not bought");
+wallet.Money = 10000;
+Check(StoryEngine.Hire(wallet, Crew.Sound) == null && StoryEngine.Hire(wallet, Crew.Sound) != null && wallet.Money == 9200, "crew hired once");
+Check(StoryEngine.Upgrade(wallet) == null && wallet.Travel == TravelMode.Bus && wallet.Money == 7700, "bus bought");
+Check(StoryEngine.Upgrade(wallet) == null && wallet.Travel == TravelMode.Plane && wallet.Money == 2700 && StoryEngine.Upgrade(wallet) != null, "then the plane, then nothing more");
+StoryEngine.AddFans(wallet, "X", -50);
+Check(StoryEngine.RegionFans(wallet, "X") == 0, "fans never below zero");
+
+// ---------------------------------------------------------------- full simulated tours
+var pool = library.Take(120).ToList();
+StoryContext NewCtx(GigEventMode mode, ulong seed = 12345, StoryContent cont = null) => new()
+{
+    Plan = a, Content = cont ?? content, Catalog = ModifierCatalog.All, MinStars = 3, SongName = id => "Song " + id,
+    State = new TourState { Id = "sim", BandName = "The Testers", Origin = "GBR", Seed = seed, Instruments = new() { BandInstrument.Guitar }, Events = mode },
+};
+var minMoney = int.MaxValue;
+string Simulate(StoryContext ctx, Func<List<ChoiceView>, ChoiceView> chooser, int stars = 4, double acc = 0.9, bool shop = true, Action<TourStop, StopState> after = null)
+{
+    var s = ctx.State;
+    StoryEngine.EnsureStarted(ctx);
+    foreach (var stop in a.AllStops)
+    {
+        string offer = StoryEngine.HasOffer(ctx, stop) ? (stop.Number % 2 == 0 ? StoryEngine.Risky : StoryEngine.Safe) : null;
+        var err = StoryEngine.Book(ctx, stop, pool, offer);
+        Check(err == null, $"story booking {stop.Id}: {err}");
+        var st = s.Stop(stop.Id);
+        for (int i = 0; i < st.Cards.Count; i++)
+        {
+            var views = StoryEngine.Choices(ctx, stop, st.Cards[i]);
+            Check(views.Any(v => v.Enabled), $"card {st.Cards[i].CardId} has an enabled choice");
+            var pick = chooser(views.Where(v => v.Enabled).ToList()) ?? views.First(v => v.Enabled);
+            var rerr = StoryEngine.Resolve(ctx, stop, i, pick.Index);
+            Check(rerr == null, $"resolve {st.Cards[i].CardId}: {rerr}");
+            minMoney = Math.Min(minMoney, s.Money);
+        }
+        Check(StoryEngine.CardsResolved(st), "all cards resolved before the show");
+        if (shop)
+        {
+            foreach (var c in Crew.All) if (s.Money >= c.Cost + 500) StoryEngine.Hire(s, c.Key);
+            if (s.Travel < TravelMode.Plane && s.Money >= Travel.Cost(s.Travel + 1) + 500) StoryEngine.Upgrade(s);
+            if (s.Money >= StoryEngine.RehearsalCost(stop)) StoryEngine.Rehearse(ctx, stop, st.Setlist[0]);
+        }
+        var enc = StoryEngine.EncoreOptions(ctx, stop);
+        if (enc.Count > 0) Check(StoryEngine.ChooseEncore(ctx, stop, enc[0]) == null, "encore chosen");
+        foreach (var id in st.Setlist.ToList())
+        {
+            var r = new SongResult { SongId = id, SongName = "Song " + id, Stars = stars, Accuracy = acc, Score = 100000 + stars * 1000 };
+            TourProgress.Record(s, stop.Id, r);
+            StoryEngine.OnResult(ctx, stop, r);
+            minMoney = Math.Min(minMoney, s.Money);
+        }
+        after?.Invoke(stop, st);
+    }
+    return new TourSave { Current = s }.ToJson();
+}
+ChoiceView First(List<ChoiceView> v) => v[0];
+ChoiceView PreferEvents(List<ChoiceView> v) => v.FirstOrDefault(x => x.ChangesEvents) ?? v[0];
+ChoiceView Last(List<ChoiceView> v) => v[^1];
+
+var simA = NewCtx(GigEventMode.All);
+var sizes = new List<string>();
+var jsonA = Simulate(simA, First, after: (stop, st) => sizes.Add($"{stop.Size}->{st.Size}"));
+var jsonB = Simulate(NewCtx(GigEventMode.All), First);
+if (Environment.GetEnvironmentVariable("BPWT_STORY_DEBUG") == "1")
+    Console.WriteLine($"sim: {simA.State.TotalFans} fans, {simA.State.Money} money, crew {string.Join(",", simA.State.Crew)}, {simA.State.Travel}, rival {simA.State.RivalScore}\n  sizes {string.Join(" ", sizes)}\n  cards {string.Join(" ", a.AllStops.Select(x => string.Join("+", simA.State.Stop(x.Id).Cards.Select(c => c.CardId))))}");
+Check(jsonA == jsonB, "story is deterministic for the same tour and choices");
+Check(jsonA != Simulate(NewCtx(GigEventMode.All), Last), "different choices change the story");
+Check(jsonA != Simulate(NewCtx(GigEventMode.All, 777), First), "different seed changes the story");
+Check(minMoney >= 0, $"money never negative (min {minMoney})");
+var sa = simA.State;
+Check(a.AllStops.All(x => sa.Stop(x.Id).IsCleared(3) && sa.Stop(x.Id).Paid), "every stop cleared and paid");
+Check(sa.TotalFans > 2000 && sa.Money > 0, $"a solid tour earns fans and money ({sa.TotalFans} fans, {sa.Money} money)");
+Check(sa.Reviews.Count == a.StopCount && sa.Reviews.All(r => !string.IsNullOrEmpty(r.Text) && !r.Text.Contains("{")), "one review per show, placeholders filled");
+Check(!string.IsNullOrEmpty(sa.RivalName) && sa.RivalName.StartsWith("The "), $"rival generated ({sa.RivalName})");
+Check(battleIds.All(id => sa.Stop(id).Battle == "won"), "4-star shows win the battles");
+Check(sa.Crew.Count > 0, $"the band could afford crew ({string.Join(",", sa.Crew)}, {sa.Travel})");
+Check(a.Legs.All(l => sa.Stop(l.Stops[^1].Id).Encore != null || l.Index == 0 && sa.Stop(l.Stops[^1].Id).Setlist.Count > 0), "headline shows get an encore");
+Check(a.Legs.Where(l => l.Stops.Count > 0).All(l => sa.Stop(l.Stops[^1].Id).Required.Count() == Math.Min(6, l.Stops[^1].SongCount + 1)), "headline shows have a longer setlist");
+Check(a.AllStops.Count(x => sa.Stop(x.Id).Size < x.Size) <= a.StopCount / 2, "a good tour mostly plays its planned venues: " + string.Join(" ", sizes));
+Check(sa.Stop(a.AllStops.Last().Id).Size == VenueSize.Stadium, "finale played in a stadium");
+var seenIntro = a.AllStops.SelectMany(x => sa.Stop(x.Id).Cards).Where(c => c.Kind == CardKinds.Intro).Select(c => c.CardId).ToList();
+Check(seenIntro.SequenceEqual(new[] { "intro-1", "intro-2", "intro-3", "intro-4", "intro-5", "intro-6" }), "one intro per chapter, in order: " + string.Join(",", seenIntro));
+Check(a.AllStops.SelectMany(x => sa.Stop(x.Id).Cards).Count(c => c.Kind == CardKinds.Decision) == 6, "one decision per chapter");
+var events = a.AllStops.Select(x => sa.Stop(x.Id).Cards.Count(c => c.Kind is CardKinds.Event or CardKinds.Rival or CardKinds.Stranded or CardKinds.Battle)).ToList();
+Check(events.All(n => n <= 1), "0-1 event card per stop");
+Check(a.AllStops.SelectMany(x => sa.Stop(x.Id).Cards).Select(c => c.CardId).Where(id => !id.StartsWith("intro") && !id.StartsWith("stranded") && !id.StartsWith("battle")).GroupBy(x => x).All(g => g.Count() == 1), "event cards don't repeat");
+
+// Gig events from choices obey the tour's option.
+foreach (var mode in new[] { GigEventMode.Off, GigEventMode.ChartOnly, GigEventMode.MishapsOnly, GigEventMode.All })
+{
+    var ctx = NewCtx(mode);
+    bool sawEventChoice = false;
+    Simulate(ctx, v => { var p = PreferEvents(v); sawEventChoice |= p.ChangesEvents; return p; });
+    var added = ctx.State.Stops.Values.SelectMany(x => x.Added).Select(ModifierCatalog.Get).ToList();
+    Check(added.All(m => mode.Allows(m)), $"{mode}: every story-added event is allowed by the option");
+    Check(ctx.State.Stops.Values.All(x => StoryEngine.ActiveEvents(ctx, x).All(m => mode.Allows(m))), $"{mode}: active events all allowed");
+    if (mode == GigEventMode.Off)
+    {
+        Check(!sawEventChoice && added.Count == 0, "events Off: no event-changing choices offered, nothing added");
+        Check(ctx.State.Stops.Values.All(x => StoryEngine.ActiveEvents(ctx, x).Count == 0), "events Off: no active events at all");
+    }
+    else Check(sawEventChoice && added.Count > 0, $"{mode}: event-changing choices appear and add events ({added.Count})");
+}
+
+// Pending event effects are re-checked against the option when they apply.
+{
+    var ctx = NewCtx(GigEventMode.Off);
+    StoryEngine.EnsureStarted(ctx);
+    ctx.State.PendingEffects.Add(new PendingEffect { Kind = "add", What = "any", Source = "test" });
+    ctx.State.PendingEffects.Add(new PendingEffect { Kind = "extra", Source = "test" });
+    var s0 = a.AllStops.First();
+    StoryEngine.Book(ctx, s0, pool);
+    Check(ctx.State.Stop(s0.Id).Added.Count == 0 && ctx.State.PendingEffects.Count == 0, "pending add-event dropped when events are Off");
+    Check(ctx.State.Stop(s0.Id).Bonus.Count == 1 && ctx.State.Stop(s0.Id).Setlist.Count == s0.SongCount + 1, "pending extra song adds a bonus song");
+    // Bonus songs aren't needed to clear the stop.
+    var st0 = ctx.State.Stop(s0.Id);
+    foreach (var id in st0.Required) TourProgress.Record(ctx.State, s0.Id, new SongResult { SongId = id, Stars = 3 });
+    Check(st0.IsCleared(3), "bonus song not required to clear");
+}
+
+// Unaffordable choices are disabled and can't be forced.
+{
+    var ctx = NewCtx(GigEventMode.All);
+    var stop = a.AllStops.ElementAt(1);   // hometown decision stop
+    StoryEngine.Book(ctx, stop, pool);
+    var st = ctx.State.Stop(stop.Id);
+    int di = st.Cards.FindIndex(c => c.Kind == CardKinds.Decision);
+    Check(di >= 0, "hometown decision drawn at the middle stop");
+    ctx.State.Money = 0;
+    var views = StoryEngine.Choices(ctx, stop, st.Cards[di]);
+    var paid = views.FirstOrDefault(v => v.Cost > 0);
+    Check(paid != null && !paid.Enabled && paid.Reason != null, "costly choice disabled when broke");
+    Check(StoryEngine.Resolve(ctx, stop, di, paid.Index) != null && ctx.State.Money == 0 && !st.Cards[di].Resolved, "disabled choice can't be resolved");
+    Check(StoryEngine.Resolve(ctx, stop, di, views.First(v => v.Enabled).Index) == null && st.Cards[di].Resolved && st.Cards[di].Outcome.Length > 0, "free choice resolves with an outcome");
+    Check(StoryEngine.Resolve(ctx, stop, di, 0) != null, "a card can't be decided twice");
+}
+
+// Fails cost a few fans (never below zero), replays only pay for improvements.
+{
+    var ctx = NewCtx(GigEventMode.All);
+    var stop = a.AllStops.First();
+    StoryEngine.Book(ctx, stop, pool);
+    var st = ctx.State.Stop(stop.Id);
+    var song = st.Setlist[0];
+    var bad = new SongResult { SongId = song, Stars = 1, Accuracy = 0.4 };
+    TourProgress.Record(ctx.State, stop.Id, bad);
+    var rep = StoryEngine.OnResult(ctx, stop, bad);
+    Check(rep.Failed && rep.FansDelta == 0 && StoryEngine.RegionFans(ctx.State, stop.Region) == 0 && rep.Review.Grade == "fail", "fail with no fans: stays at zero, harsh review");
+    var good = new SongResult { SongId = song, Stars = 4, Accuracy = 0.95 };
+    TourProgress.Record(ctx.State, stop.Id, good);
+    var rep2 = StoryEngine.OnResult(ctx, stop, good);
+    Check(rep2.FansDelta > 0 && !rep2.Failed, "a good result earns fans");
+    var rep3 = StoryEngine.OnResult(ctx, stop, good);
+    Check(rep3.FansDelta == 0, "the same result again earns nothing (no farming)");
+    int fansNow = StoryEngine.RegionFans(ctx.State, stop.Region);
+    var rep4 = StoryEngine.OnResult(ctx, stop, bad);
+    Check(rep4.FansDelta < 0 && StoryEngine.RegionFans(ctx.State, stop.Region) == fansNow + rep4.FansDelta && StoryEngine.RegionFans(ctx.State, stop.Region) >= 0, "a bad replay costs a few fans");
+    var great = new SongResult { SongId = song, Stars = 5, Accuracy = 1, FullCombo = true };
+    TourProgress.Record(ctx.State, stop.Id, great);
+    var rep5 = StoryEngine.OnResult(ctx, stop, great);
+    Check(rep5.FansDelta > 0 && rep5.Review.Grade == "fc", "improvement pays the difference; full-combo review");
+    int money0 = ctx.State.Money;
+    foreach (var id in st.Required.Skip(1)) { var r = new SongResult { SongId = id, Stars = 3, Accuracy = 0.8 }; TourProgress.Record(ctx.State, stop.Id, r); StoryEngine.OnResult(ctx, stop, r); }
+    Check(st.Paid && ctx.State.Money > money0 && ctx.State.Reviews.Count == 1, "first clear pays the fee and keeps a review");
+    int money1 = ctx.State.Money;
+    StoryEngine.OnResult(ctx, stop, great);
+    Check(ctx.State.Money == money1, "the fee is paid once");
+}
+
+// Rehearsal.
+{
+    var ctx = NewCtx(GigEventMode.All);
+    var stop = a.AllStops.First();
+    StoryEngine.Book(ctx, stop, pool);
+    var st = ctx.State.Stop(stop.Id);
+    ctx.State.Money = 10;
+    Check(StoryEngine.Rehearse(ctx, stop, st.Setlist[0]) != null && st.Rehearsed == null && ctx.State.Money == 10, "rehearsal needs the money");
+    ctx.State.Money = 1000;
+    Check(StoryEngine.Rehearse(ctx, stop, st.Setlist[0]) == null && ctx.State.Money == 1000 - StoryEngine.RehearsalCost(stop), "rehearsal paid");
+    Check(StoryEngine.Rehearse(ctx, stop, st.Setlist[1]) != null, "one rehearsal per show");
+    var r = new SongResult { SongId = st.Setlist[0], Stars = 4, Accuracy = 0.9 };
+    int plain = StoryEngine.SongFans(ctx, stop, new StopState(), r);
+    Check(StoryEngine.SongFans(ctx, stop, st, r) > plain, "a rehearsed 4-star song earns more fans");
+    var rv = StoryEngine.OnResult(ctx, stop, r).Review;
+    Check(rv.Stars == 5, "rehearsed hit bumps the review");
+}
+
+// Battles: losing can be turned around by replaying.
+{
+    var ctx = NewCtx(GigEventMode.All);
+    Simulate(ctx, First, stars: 3, acc: 0.5, shop: false);
+    var bs = battleIds.Select(id => ctx.State.Stop(id)).ToList();
+    Check(bs.All(x => x.Battle == "lost"), "weak shows lose the battles");
+    var bstop = a.Find(battleIds[0]);
+    int rival0 = ctx.State.RivalScore, fans0 = ctx.State.TotalFans;
+    foreach (var id in bs[0].Required.ToList())
+    {
+        var r = new SongResult { SongId = id, Stars = 5, Accuracy = 0.99 };
+        TourProgress.Record(ctx.State, bstop.Id, r);
+        StoryEngine.OnResult(ctx, bstop, r);
+    }
+    Check(bs[0].Battle == "won" && ctx.State.RivalScore < rival0 && ctx.State.TotalFans > fans0, "replaying wins the battle and swings fans");
+    Check(ctx.State.Money >= 0 && minMoney >= 0, "money still never negative");
+}
+
+// Crew lowers event chances.
+{
+    int keptWith = 0, keptWithout = 0;
+    var mishaps = ModifierCatalog.All.Where(m => m.Kind == ModifierKind.Reimplemented && m.Key != ModifierCatalog.Fog).ToList();
+    foreach (var hired in new[] { false, true })
+        for (ulong sd = 1; sd <= 30; sd++)
+        {
+            var ctx = NewCtx(GigEventMode.All, sd);
+            ctx.Catalog = mishaps;
+            if (hired) ctx.State.Crew.Add(Crew.Sound);
+            StoryEngine.EnsureStarted(ctx);
+            foreach (var stop in a.AllStops.Where(x => x.ModifierCount > 0 && !StoryEngine.HasOffer(ctx, x)))
+            {
+                ctx.State.PendingEffects.Clear();
+                StoryEngine.Book(ctx, stop, pool);
+                int n = ctx.State.Stop(stop.Id).Modifiers.Count;
+                if (hired) keptWith += n; else keptWithout += n;
+            }
+        }
+    Check(keptWith < keptWithout * 0.75 && keptWith > keptWithout * 0.25, $"sound tech roughly halves mishaps ({keptWith} vs {keptWithout})");
+}
+
+// Offers: risky pays more than safe.
+{
+    var stop = a.AllStops.First(x => x.Leg > 0 && !x.Finale && !StoryEngine.IsHeadline(a, x) && !battleIds.Contains(x.Id));
+    int Fee(string offer)
+    {
+        var ctx = NewCtx(GigEventMode.All);
+        for (ulong k = 0; k < 500 && !StoryEngine.HasOffer(ctx, stop); k++) ctx.State.Crew = k % 2 == 0 ? new() { Crew.Manager } : new();
+        if (!StoryEngine.HasOffer(ctx, stop)) return -1;
+        Check(StoryEngine.Book(ctx, stop, pool, null) != null, "an offer must be picked");
+        StoryEngine.Book(ctx, stop, pool, offer);
+        var st = ctx.State.Stop(stop.Id);
+        foreach (var c in st.Cards.ToList()) StoryEngine.Resolve(ctx, stop, st.Cards.IndexOf(c), StoryEngine.Choices(ctx, stop, c).First(v => v.Enabled).Index);
+        ShowReport last = null;
+        foreach (var id in st.Setlist.ToList()) { var r = new SongResult { SongId = id, Stars = 4, Accuracy = 0.9 }; TourProgress.Record(ctx.State, stop.Id, r); last = StoryEngine.OnResult(ctx, stop, r) ?? last; }
+        return ctx.State.Stop(stop.Id).Offer == offer ? ctx.State.Stop(stop.Id).AwardedFans.Values.Sum() : -2;
+    }
+    int safeFans = Fee(StoryEngine.Safe), riskyFans = Fee(StoryEngine.Risky);
+    Check(safeFans == -1 || riskyFans > safeFans, $"risky festival slot brings more fans ({riskyFans} vs {safeFans})");
+}
+
+// ---------------------------------------------------------------- save v2 and migration from v1
+{
+    var save2 = new TourSave { Current = sa };
+    var j2 = save2.ToJson();
+    var back2 = TourSave.FromJson(j2);
+    Check(back2.ToJson() == j2, "v2 save round trip is lossless");
+    Check(back2.Version == 2 && back2.Current.Money == sa.Money && back2.Current.TotalFans == sa.TotalFans && back2.Current.RivalName == sa.RivalName &&
+          back2.Current.Crew.SequenceEqual(sa.Crew) && back2.Current.Travel == sa.Travel && back2.Current.Reviews.Count == sa.Reviews.Count, "story state saved");
+
+    // A v1 tour with the hometown show cleared.
+    var v1s = new TourState { Id = "v1", Origin = "GBR", Seed = 12345, Instruments = new() { BandInstrument.Guitar } };
+    TourProgress.EnsureBooked(v1s, stops[0], library, catalog);
+    foreach (var id in v1s.Stop(stops[0].Id).Setlist) TourProgress.Record(v1s, stops[0].Id, new SongResult { SongId = id, Stars = 4, Accuracy = 0.9 });
+    var v1json = new TourSave { Current = v1s }.ToJson();
+    using (var docv = System.Text.Json.JsonDocument.Parse(v1json)) { }
+    // Strip every v2 field to get a real v1 file.
+    var node = System.Text.Json.Nodes.JsonNode.Parse(v1json);
+    node["Version"] = 1;
+    foreach (var f in new[] { "StoryVersion", "Money", "Fans", "Crew", "Travel", "Flags", "Reviews", "RivalName", "RivalScore", "PendingEffects", "SeenCards" }) node["Current"].AsObject().Remove(f);
+    foreach (var stn in node["Current"]["Stops"].AsObject())
+        foreach (var f in new[] { "Bonus", "Encore", "Added", "Removed", "Offer", "Size", "Cards", "Rehearsed", "AwardedFans", "Paid", "Attempts", "Battle", "LastReview" }) stn.Value.AsObject().Remove(f);
+    node.AsObject().Remove("Achievements");
+    var v1text = node.ToJsonString();
+    Check(!v1text.Contains("Money") && !v1text.Contains("AwardedFans"), "test v1 file has no story fields");
+    var mig1 = TourSave.FromJson(v1text);
+    var mc = mig1.Current;
+    Check(mig1.Version == 2 && mc.StoryVersion == 0 && mc.Fans != null && mc.Crew != null && mc.Flags != null && mc.Reviews != null && mc.PendingEffects != null &&
+          mc.SeenCards != null && mig1.Achievements != null && mc.Stops.Values.All(x => x.Cards != null && x.Bonus != null && x.Added != null && x.AwardedFans != null), "v1 save migrates with empty story fields");
+    Check(TourProgress.IsCleared(mc, stops[0], 3), "migrated progress kept");
+    var mctx = new StoryContext { Plan = a, State = mc, Content = content, MinStars = 3 };
+    Check(StoryEngine.EnsureStarted(mctx) && mc.StoryVersion == 1, "story starts on a migrated tour");
+    Check(mc.Money > StoryEngine.StartMoney && mc.TotalFans > 0 && mc.Stop(stops[0].Id).Paid && mc.RivalName != null, $"cleared stops are back-paid ({mc.Money} money, {mc.TotalFans} fans)");
+    Check(!StoryEngine.EnsureStarted(mctx), "story starts only once");
+    var mm = TourSave.FromJson("{\"Version\":1,\"Current\":{\"Id\":\"x\",\"Money\":-50,\"Fans\":{\"A\":-3}}}");
+    Check(mm.Current.Money == 0 && mm.Current.Fans["A"] == 0, "negative money/fans in a file are clamped");
+    // Old history entries load with empty poster fields.
+    var oldHist = TourSave.FromJson("{\"Version\":1,\"History\":[{\"Id\":\"h\",\"BandName\":\"B\"}]}");
+    Check(oldHist.History[0].Quotes != null && oldHist.History[0].Route != null && oldHist.History[0].Achievements != null, "v1 history entries get empty poster fields");
+}
+
+// ---------------------------------------------------------------- poster and achievements
+{
+    var poster = TourPoster.Build(a, sa, 3, true, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+    Check(poster.Route.Count == a.StopCount && poster.Route.All(r => r.Cleared), "poster route has every city");
+    Check(poster.BestPerRegion.Count == a.Legs.Count, "best performance per region");
+    Check(poster.Quotes.Count >= 3 && poster.Quotes.All(q => q.Outlet != null), "press quotes");
+    Check(poster.Fans == sa.TotalFans && poster.Money == sa.Money && poster.RivalName == sa.RivalName && poster.BattlesWon == 2, "poster totals and rival");
+    Check(TourPoster.RivalLine(poster).Contains(sa.RivalName), "rival line");
+    Check(poster.Achievements.Contains("World Conquered"), "completion achievement");
+    var asave = new TourSave();
+    var first = TourPoster.Award(asave, a, sa, 3, true, DateTime.UtcNow);
+    Check(first.Count >= 2 && asave.Achievements.Count == first.Count, $"achievements stored in World Tour's save ({string.Join(", ", first.Select(x => x.Name))})");
+    Check(TourPoster.Award(asave, a, sa, 3, true, DateTime.UtcNow).Count == 0, "achievements awarded once");
+    var hs = new TourSave { History = { poster } };
+    Check(TourSave.FromJson(hs.ToJson()).History[0].Quotes.Count == poster.Quotes.Count, "poster saved in history");
+}
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

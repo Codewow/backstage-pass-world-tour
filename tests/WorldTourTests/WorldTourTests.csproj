@@ -9,5 +9,6 @@
     <!-- The pure model only (no game / IL2CPP references). -->
     <Compile Include="..\..\src\Model\*.cs" Link="Model\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\src\Data\world.txt" LogicalName="BackstagePass.WorldTour.world.txt" />
+    <EmbeddedResource Include="..\..\src\Data\story.json" LogicalName="BackstagePass.WorldTour.story.json" />
   </ItemGroup>
 </Project>

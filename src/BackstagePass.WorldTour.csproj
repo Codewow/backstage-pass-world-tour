@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- Natural Earth countries + cities (public domain), baked by tools/bake_world.py. -->
     <EmbeddedResource Include="Data\world.txt" LogicalName="BackstagePass.WorldTour.world.txt" />
+    <!-- Story mode text (cards, reviews, rival names, tips); extra files load from the config folder. -->
+    <EmbeddedResource Include="Data\story.json" LogicalName="BackstagePass.WorldTour.story.json" />
   </ItemGroup>
   <!-- No post-build copy: install by copying bin\Release\net6.0\BackstagePass.WorldTour.dll to
        BepInEx\plugins\BackstagePass.WorldTour\ yourself. -->

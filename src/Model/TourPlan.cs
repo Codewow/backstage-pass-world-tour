@@ -13,7 +13,7 @@ public sealed class TourStop
 {
     public string Id;                 // stable: "L{leg}S{stop}-{city}"
     public int Leg, IndexInLeg, Number;   // Number = position in the whole tour (0-based)
-    public string City, CountryCode, CountryName, Region;
+    public string City, CountryCode, CountryName, Region, Continent;
     public double Lon, Lat;
     public double DistanceKm;         // from the origin's hometown
     public double Tier;               // 0 (easy) .. 1 (hard)
@@ -22,6 +22,7 @@ public sealed class TourStop
     public VenueSize Size;
     public bool Finale;               // last stop of the tour
     public ulong Seed;                // per-stop seed (setlist, modifiers, venue pick)
+    public TourStop Clone() => (TourStop)MemberwiseClone();
 }
 
 public sealed class TourLeg
@@ -146,7 +147,7 @@ public static class TourGenerator
                 {
                     Id = $"L{leg.Index}S{si}-{Slug(c.Name)}",
                     Leg = leg.Index, IndexInLeg = si, Number = number++,
-                    City = c.Name, CountryCode = c.CountryCode, CountryName = country?.Name ?? c.CountryCode, Region = region.Name,
+                    City = c.Name, CountryCode = c.CountryCode, CountryName = country?.Name ?? c.CountryCode, Region = region.Name, Continent = country?.Continent,
                     Lon = c.Lon, Lat = c.Lat,
                     DistanceKm = Geo.DistanceKm(homeLon, homeLat, c.Lon, c.Lat),
                     Seed = Rng.Mix(seed, "stop:" + leg.Index + ":" + si + ":" + c.Name),
