@@ -53,6 +53,8 @@ public sealed class TourState
     public Dictionary<string, StopState> Stops { get; set; } = new();
     /// <summary>Song ids in the order they were first booked (for no-repeat setlists).</summary>
     public List<string> UsedSongs { get; set; } = new();
+    /// <summary>Which booked gig events are actually played (events are still booked, so switching back restores them).</summary>
+    public GigEventMode Events { get; set; } = GigEventMode.All;
 
     public TourOptions Options() => new() { MaxLegs = MaxLegs, StopsPerLeg = StopsPerLeg, HomeStops = 3 };
 

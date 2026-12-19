@@ -39,7 +39,7 @@ internal sealed class Session
         catch (Exception e) { Plugin.L.LogError("Saving World Tour progress failed: " + e.Message); }
     }
 
-    public void StartTour(string origin, string bandName, List<BandInstrument> instruments, Dictionary<BandInstrument, BandMember> band)
+    public void StartTour(string origin, string bandName, List<BandInstrument> instruments, Dictionary<BandInstrument, BandMember> band, GigEventMode events = GigEventMode.All)
     {
         if (Tour != null && Plan != null) Save.History.Add(TourProgress.Summarize(Plan, Tour, MinStars, false, DateTime.UtcNow));
         var seed = (ulong)DateTime.UtcNow.Ticks ^ Rng.Hash(origin + bandName);
@@ -51,6 +51,7 @@ internal sealed class Session
             MaxLegs = Plugin.LegsPerTour.Value, StopsPerLeg = Plugin.StopsPerLeg.Value,
             Instruments = instruments.Count > 0 ? instruments : new List<BandInstrument> { BandInstrument.Guitar },
             Band = band ?? new Dictionary<BandInstrument, BandMember>(),
+            Events = events,
         };
         Rebuild();
         Persist();

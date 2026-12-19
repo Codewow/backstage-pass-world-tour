@@ -29,6 +29,38 @@ public sealed class GigModifier
     public bool AppliesTo(IReadOnlyCollection<BandInstrument> band) => Instruments.Length == 0 || band.Any(Instruments.Contains);
 }
 
+/// <summary>Which gig events a tour uses (a per-tour option; can be changed mid-tour).</summary>
+public enum GigEventMode
+{
+    All,
+    /// <summary>Only the game's own chart modifiers (Strum Only, swaps, Reflection, ...).</summary>
+    ChartOnly,
+    /// <summary>Only World Tour's stage mishaps (Equipment Malfunction, Fog, Hard to See).</summary>
+    MishapsOnly,
+    Off,
+}
+
+public static class GigEventModes
+{
+    public static bool Allows(this GigEventMode mode, GigModifier m) => m != null && mode switch
+    {
+        GigEventMode.All => true,
+        GigEventMode.ChartOnly => m.Kind == ModifierKind.Native,
+        GigEventMode.MishapsOnly => m.Kind == ModifierKind.Reimplemented,
+        _ => false,
+    };
+
+    public static GigEventMode Next(this GigEventMode mode) => (GigEventMode)(((int)mode + 1) % 4);
+
+    public static string Label(this GigEventMode mode) => mode switch
+    {
+        GigEventMode.All => "All events",
+        GigEventMode.ChartOnly => "Chart modifiers only",
+        GigEventMode.MishapsOnly => "Stage mishaps only",
+        _ => "Off (play songs as charted)",
+    };
+}
+
 public static class ModifierPicker
 {
     /// <summary>Picks up to stop.ModifierCount compatible modifiers unlocked by the stop's tier. Deterministic per stop.</summary>

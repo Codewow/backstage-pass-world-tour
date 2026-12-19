@@ -170,6 +170,17 @@ Check(back.ToJson() == json, "save JSON round trip is lossless");
 Check(back.Current.Seed == 12345 && back.Current.Band[BandInstrument.Guitar].CosmeticId == "char_x", "save keeps seed and band");
 Check(back.Current.Stop(stops[0].Id).Results[firstSong].Stars == 5, "save keeps results");
 Check(back.Version == TourSave.CurrentVersion, "version written");
+state.Events = GigEventMode.MishapsOnly;
+Check(TourSave.FromJson(save.ToJson()).Current.Events == GigEventMode.MishapsOnly, "save keeps the gig-events option");
+Check(TourSave.FromJson("{\"Version\":1,\"Current\":{\"Id\":\"x\"}}").Current?.Events == GigEventMode.All, "old saves default to all gig events");
+var nat = ModifierCatalog.All.First(m => m.Kind == ModifierKind.Native);
+var mis = ModifierCatalog.All.First(m => m.Kind == ModifierKind.Reimplemented);
+Check(GigEventMode.All.Allows(nat) && GigEventMode.All.Allows(mis), "All allows both kinds");
+Check(GigEventMode.ChartOnly.Allows(nat) && !GigEventMode.ChartOnly.Allows(mis), "chart-only filter");
+Check(!GigEventMode.MishapsOnly.Allows(nat) && GigEventMode.MishapsOnly.Allows(mis), "mishaps-only filter");
+Check(!GigEventMode.Off.Allows(nat) && !GigEventMode.Off.Allows(mis) && !GigEventMode.All.Allows(null), "off allows nothing");
+Check(GigEventMode.Off.Next() == GigEventMode.All, "option cycles");
+state.Events = GigEventMode.All;
 // Regenerating from the saved inputs gives the same plan.
 var regen = TourGenerator.Generate(world, back.Current.Origin, back.Current.Seed, back.Current.Options());
 Check(Describe(regen) == Describe(a), "plan regenerates from saved inputs");

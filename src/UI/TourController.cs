@@ -41,6 +41,7 @@ internal sealed class TourController
     readonly Dictionary<BandInstrument, int> _charPick = new();
     List<CharacterOption> _owned;
     bool _bandForNewTour;
+    GigEventMode _newEvents = GigEventMode.All;
 
     // tour
     string _selectedStop;
@@ -312,6 +313,8 @@ internal sealed class TourController
         }
         Text(new Rect(px, py, pw, 40), "Setlists only use songs with a part for your line-up. Vocals are cosmetic for now (custom songs have no sung parts).", _lblWrap, Color.gray);
         py += 52;
+        if (Button(new Rect(px, py, pw, 38), "Gig events: " + _newEvents.Label())) _newEvents = _newEvents.Next();
+        py += 46;
         bool ready = _pickedCountry >= 0 && _lineup.Any(i => i != BandInstrument.Vocals);
         if (Button(new Rect(px, py, pw, 46), "Next: choose the band's characters", false, ready))
         {
@@ -380,7 +383,7 @@ internal sealed class TourController
     void StartTour(List<BandInstrument> lineup)
     {
         var c = _session.World.Countries[_pickedCountry];
-        _session.StartTour(c.Code, _bandName, lineup, BandFromPicks(lineup));
+        _session.StartTour(c.Code, _bandName, lineup, BandFromPicks(lineup), _newEvents);
         _charPick.Clear();
         _selectedStop = _session.Plan?.AllStops.FirstOrDefault()?.Id;
         _legTop = 0;
@@ -519,12 +522,14 @@ internal sealed class TourController
         }
         if (why != null) { Text(new Rect(x, y, w, 26), why, _lblSmall, new Color(1f, 0.6f, 0.4f)); y += 28; }
         y += 8;
-        Text(new Rect(x, y, w, 26), "Gig events", _lblBold); y += 30;
-        if (st.Modifiers.Count == 0) { Text(new Rect(x, y, w, 24), "None tonight.", _lblSmall, Color.gray); y += 26; }
-        foreach (var key in st.Modifiers)
+        var mode = _session.Tour.Events;
+        Text(new Rect(x, y + 6, w - 330, 26), "Gig events", _lblBold);
+        if (Button(new Rect(x + w - 320, y, 320, 38), mode.Label())) { _session.Tour.Events = mode.Next(); _session.Persist(); }
+        y += 44;
+        var active = st.Modifiers.Select(ModifierCatalog.Get).Where(m => mode.Allows(m)).ToList();
+        if (active.Count == 0) { Text(new Rect(x, y, w, 24), st.Modifiers.Count > 0 ? "None tonight (this stop's events are switched off)." : "None tonight.", _lblSmall, Color.gray); y += 26; }
+        foreach (var m in active)
         {
-            var m = ModifierCatalog.Get(key);
-            if (m == null) continue;
             Text(new Rect(x, y, w, 24), $"{m.Name}  ({(m.Kind == ModifierKind.Native ? "game modifier" : "World Tour event")})", _lbl, new Color(1f, 0.6f, 0.5f)); y += 24;
             Text(new Rect(x + 16, y, w - 16, 22), m.Description, _lblSmall, Color.gray); y += 28;
         }
@@ -536,7 +541,7 @@ internal sealed class TourController
     {
         var gig = new Gig { StopId = s.Id, SongId = id, SongName = song.ToString() };
         if (Plugin.EnableModifiers.Value)
-            foreach (var k in st.Modifiers) { var m = ModifierCatalog.Get(k); if (m != null) gig.Modifiers.Add(m); }
+            foreach (var k in st.Modifiers) { var m = ModifierCatalog.Get(k); if (_session.Tour.Events.Allows(m)) gig.Modifiers.Add(m); }
         foreach (var kv in _session.Tour.Band) if (kv.Value?.CosmeticId != null) gig.Characters[kv.Key] = kv.Value.CosmeticId;
         Close();
         var err = Launcher.Launch(gig, venue);
