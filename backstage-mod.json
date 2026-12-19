@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "backstagepass.worldtour",
+  "name": "Backstage Pass World Tour",
+  "version": "0.1.0",
+  "author": "Codewow",
+  "description": "A world tour career mode for your custom songs: pick a home country on the world map, choose your band's characters, and play setlists city by city with gig events like equipment malfunctions.",
+  "website": "https://github.com/Codewow/backstage-pass-world-tour",
+  "updates": {
+    "github": "Codewow/backstage-pass-world-tour"
+  },
+  "dependencies": {
+    "backstagepass.songloader": ">=0.4.0"
+  },
+  "incompatible": [],
+  "plugins": [
+    "plugins/BackstagePass.WorldTour.dll"
+  ]
+}

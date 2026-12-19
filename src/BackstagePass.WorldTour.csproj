@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Game folder: set GameDir in ..\local.props (untracked; copy local.props.example) or pass -p:GameDir=... -->
+  <Import Project="$(MSBuildThisFileDirectory)..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\local.props')" />
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>BackstagePass.WorldTour</AssemblyName>
+    <RootNamespace>BackstagePass.WorldTour</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <LoaderDll Condition="'$(LoaderDll)' == ''">$(MSBuildThisFileDirectory)..\..\BackstagePass\src\bin\Release\net6.0\BackstagePass.dll</LoaderDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameDir)\BepInEx\core\*.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\interop\*.dll" Private="false" />
+    <!-- The custom-songs loader (song library). Loaded by BepInEx first via BepInDependency. -->
+    <Reference Include="$(LoaderDll)" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Natural Earth countries + cities (public domain), baked by tools/bake_world.py. -->
+    <EmbeddedResource Include="Data\world.txt" LogicalName="BackstagePass.WorldTour.world.txt" />
+  </ItemGroup>
+  <!-- No post-build copy: install by copying bin\Release\net6.0\BackstagePass.WorldTour.dll to
+       BepInEx\plugins\BackstagePass.WorldTour\ yourself. -->
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(GameDir)' == '' Or !Exists('$(GameDir)\BepInEx\interop')" Text="Set GameDir (the game folder with BepInEx installed and launched once) in local.props or with -p:GameDir=..." />
+  </Target>
+</Project>
