@@ -1,6 +1,6 @@
 # World Tour story mode: plan
 
-Status: planned, not built. Decisions (2026-12-19): light & funny tone; fans + money + crew economy;
+Status: built in 0.2.0 (see the README for how it plays). Decisions (2026-12-19): light & funny tone; fans + money + crew economy;
 story choices may add/remove gig events (only when the tour's gig-events option allows them); free retries.
 
 ## Hard rules (unchanged)
