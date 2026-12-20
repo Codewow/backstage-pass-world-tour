@@ -42,8 +42,18 @@ internal static class NativeKit
     /// <summary>Runs an action on the next frame (from TourController.Update), outside the game's input handling.</summary>
     public static void Post(Action a) { lock (Pending) Pending.Enqueue(a); }
 
+    static readonly List<(float at, Action a)> Timed = new();
+
+    /// <summary>Runs an action once, <paramref name="seconds"/> (unscaled) from now, from TourController.Update.</summary>
+    public static void PostAfter(float seconds, Action a) { lock (Timed) Timed.Add((Time.unscaledTime + seconds, a)); }
+
     public static void RunPosted()
     {
+        List<Action> due = null;
+        lock (Timed)
+            for (int i = Timed.Count - 1; i >= 0; i--)
+                if (Time.unscaledTime >= Timed[i].at) { (due ??= new()).Add(Timed[i].a); Timed.RemoveAt(i); }
+        if (due != null) foreach (var a in due) Post(a);
         while (true)
         {
             Action a;

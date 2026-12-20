@@ -57,6 +57,7 @@ internal sealed class NativePage
     RawImage _map;
     bool _frameLogged;
     TMP_Text _titleText;
+    string _gameTitle;
     bool _carouselSearched, _carouselFailed;
 
     readonly List<Row> _rows = new();
@@ -259,6 +260,7 @@ internal sealed class NativePage
         _info.SetActive(true);
         _infoCg.alpha = 1f;
         try { _titleText = menu._subMenuTitle?.GetComponent<TMP_Text>(); } catch { _titleText = null; }
+        try { _gameTitle = _titleText?.text; } catch { _gameTitle = null; }
         IsOpen = true;
         _frozen = false;
         _openedAt = Time.unscaledTime;
@@ -277,9 +279,26 @@ internal sealed class NativePage
         var m = _menu;
         if (!toGame || !NativeKit.Alive(m) || !m.isActiveAndEnabled) return;
         foreach (var g in MenuHooks.GameLists(m)) NativeKit.Unhide(g);
+        // The game's switch fades the current list (training, which Open deactivated) out before fading the
+        // target in, and skips the switch when it thinks the target is already current. Either way the target can
+        // stay at the alpha HideGame gave it: an empty list under our title. Re-enable the training list (still
+        // invisible) and force the switch.
+        try { m._trainingSubMenu.gameObject.SetActive(true); } catch { }
+        var target = _returnToPlay ? MainMenuT.SubMenu.Play : MainMenuT.SubMenu.Main;
         MenuHooks.Redirecting = true;
-        try { if (_returnToPlay) m.ShowPlaySubMenu(); else m.ShowMainSubMenu(); }
+        try
+        {
+            try { m.SetActiveSubMenu(target, true); }
+            catch (Exception e)
+            {
+                Plugin.L.LogWarning("World Tour page: forced submenu switch failed (" + e.Message + "); using the game's Show call");
+                if (_returnToPlay) m.ShowPlaySubMenu(); else m.ShowMainSubMenu();
+            }
+        }
         finally { MenuHooks.Redirecting = false; }
+        bool toPlay = _returnToPlay;
+        string ourTitle = _menuTitle, gameTitle = _gameTitle;
+        NativeKit.PostAfter(0.75f, () => EnsureGameListShown(m, toPlay, ourTitle, gameTitle));
         // The preview card that was up before is still the menu's current one (the game won't fade it in again).
         try { var cur = m._currentPreview; if (cur != null) { cur.gameObject.SetActive(true); cur.alpha = 1f; } } catch { }
         if (_returnToPlay)
@@ -288,6 +307,32 @@ internal sealed class NativePage
                 var e = PlayEntry.Entry;
                 try { if (e != null && e.isActiveAndEnabled) e.NavGroup?.SelectNavigatable(e, true, SelectionOrigin.Programmatically); } catch { }
             });
+    }
+
+    /// <summary>After closing: if the game's list didn't come back (still transparent, or our title is still up),
+    /// show it directly.</summary>
+    void EnsureGameListShown(MainMenuT m, bool toPlay, string ourTitle, string gameTitle)
+    {
+        if (IsOpen || !NativeKit.Alive(m) || !m.isActiveAndEnabled) return;
+        CanvasGroup list = null;
+        try { list = toPlay ? m._playSubMenu : m._mainSubMenu; } catch { }
+        if (list == null) return;
+        bool hidden = !list.gameObject.activeInHierarchy || list.alpha < 0.05f;
+        string title = null;
+        try { title = m._subMenuTitle?.GetComponent<TMP_Text>()?.text; } catch { }
+        bool ourTitleUp = title != null && title == ourTitle && !string.IsNullOrEmpty(gameTitle) && gameTitle != ourTitle;
+        if (!hidden && !ourTitleUp) return;
+        Plugin.L.LogWarning($"World Tour page: the game's {(toPlay ? "Play" : "main")} list didn't come back after closing (hidden={hidden}, title='{title}'); showing it");
+        foreach (var g in MenuHooks.GameLists(m))
+            try { if (g != list) { g.alpha = 0f; g.interactable = false; g.blocksRaycasts = false; } } catch { }
+        try { list.gameObject.SetActive(true); list.alpha = 1f; list.interactable = true; list.blocksRaycasts = true; } catch { }
+        try { MainMenuT._currentSubMenu = toPlay ? MainMenuT.SubMenu.Play : MainMenuT.SubMenu.Main; } catch { }
+        if (ourTitleUp) try { m._subMenuTitle?.SetTextDirectly(gameTitle); } catch { }
+        if (toPlay)
+        {
+            var e = PlayEntry.Entry;
+            try { if (e != null && e.isActiveAndEnabled) e.NavGroup?.SelectNavigatable(e, true, SelectionOrigin.Programmatically); } catch { }
+        }
     }
 
     /// <summary>The Home Screen was disabled (a song is loading, or another page took over).</summary>

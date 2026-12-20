@@ -15,7 +15,7 @@ namespace BackstagePass.WorldTour;
 public class Plugin : BasePlugin
 {
     public const string Guid = "local.backstagepass.worldtour";
-    public const string Version = "0.3.1";
+    public const string Version = "0.3.2";
     public const string LoaderGuid = "local.backstagepass";
     internal static ManualLogSource L;
 
