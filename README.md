@@ -4,6 +4,14 @@ A fan-made BepInEx 6 (IL2CPP) plugin that adds a world-tour career mode to a Uni
 
 Unofficial and not affiliated with or endorsed by the game's developers or publisher.
 
+## Screenshots
+
+![World Tour in the Play menu, with your tour progress.](docs/screenshots/world-tour-menu.jpg)
+*World Tour in the Play menu, with your tour progress.*
+
+![The tour home: route map, stats and the next show.](docs/screenshots/world-tour-home.jpg)
+*The tour home: route map, stats and the next show.*
+
 ## What it does
 
 - **Pick your home country on a world map.** The tour starts with a hometown show and then expands outward region by region. The cities are real (Natural Earth data) and are routed nearest-neighbour.
