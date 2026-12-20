@@ -34,6 +34,7 @@ public class Plugin : BasePlugin
     internal static ConfigEntry<float> FogFadeScale;
     internal static ConfigEntry<bool> ShowEventBanner;
     internal static ConfigEntry<bool> ReopenAfterGig;
+    internal static ConfigEntry<bool> PlayMenuEntry;
 
     /// <summary>Folder for the mode's own progress (never the game's save folder).</summary>
     internal static string DataDir => Path.Combine(Paths.ConfigPath, "BackstagePass.WorldTour");
@@ -47,6 +48,7 @@ public class Plugin : BasePlugin
         UiScale = Config.Bind("General", "UiScale", 1.0f, "Extra UI scale on top of automatic scaling to the screen height (1080p = 1.0).");
         BlockGameInput = Config.Bind("General", "BlockGameInput", true, "Stop the game's menus from reacting to keyboard/controller input while World Tour is open.");
         ReopenAfterGig = Config.Bind("General", "ReopenAfterGig", true, "Open World Tour again when a tour song ends and you are back in the menus.");
+        PlayMenuEntry = Config.Bind("UI", "PlayMenuEntry", true, "Add a 'World Tour' entry to the Home Screen's Play menu, below the game's own Tour.");
         MinStarsPerSong = Config.Bind("Tour", "MinStarsPerSong", 3, new ConfigDescription("Stars needed on every song of a stop to clear it (and unlock the next stop).", new AcceptableValueRange<int>(0, 5)));
         LegsPerTour = Config.Bind("Tour", "Regions", 6, new ConfigDescription("Regions per new tour (the home region included).", new AcceptableValueRange<int>(1, 20)));
         StopsPerLeg = Config.Bind("Tour", "StopsPerRegion", 3, new ConfigDescription("Cities per region for new tours.", new AcceptableValueRange<int>(1, 8)));
@@ -67,6 +69,7 @@ public class Plugin : BasePlugin
             Game.GigEffects.Apply(h);
             Game.BandOverride.Apply(h);
             Game.InputBlock.Apply(h);
+            UI.Native.MenuHooks.Apply(h);
             ClassInjector.RegisterTypeInIl2Cpp<UI.TourHost>();
             var go = new GameObject("BackstagePass.WorldTour");
             UnityEngine.Object.DontDestroyOnLoad(go);

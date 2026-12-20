@@ -17,6 +17,7 @@ internal sealed class TourController
     enum Screen { Home, NewTour, Band, Tour, Poster, Shop }
 
     public static bool IsOpen { get; private set; }
+    public static TourController Instance { get; private set; }
 
     Screen _screen = Screen.Home;
     Session _session;
@@ -59,6 +60,10 @@ internal sealed class TourController
 
     public TourController()
     {
+        Instance = this;
+        Native.PlayEntry.Open = () => { if (!IsOpen) Open(); };
+        Native.PlayEntry.Description = PreviewDescription;
+        Native.PlayEntry.PreviewMap = PreviewMap;
         if (Enum.TryParse<KeyCode>(Plugin.Hotkey.Value, true, out var k)) _toggleKey = k;
         else Plugin.L.LogWarning($"Unknown Hotkey '{Plugin.Hotkey.Value}', using F6");
         if (!Enum.TryParse(_toggleKey.ToString(), true, out _toggleInputKey)) _toggleInputKey = UnityEngine.InputSystem.Key.None;
@@ -122,6 +127,8 @@ internal sealed class TourController
         try
         {
             if (Now >= _nextHub) { _nextHub = Now + 3; ModHubBridge.TryRegister(Open, () => Launcher.InMenu && !Gig.Active); }
+            Native.NativeKit.RunPosted();
+            Native.PlayEntry.Update();
             if (!_inputSystemFailed)
             {
                 try { if (TogglePressedInputSystem() && (IsOpen || Launcher.InMenu)) Toggle(); }
@@ -170,6 +177,31 @@ internal sealed class TourController
             Open();
             if (_session?.IsComplete == true) { _posterView = null; _screen = Screen.Poster; }
         }
+    }
+
+    // ------------------------------------------------------------------ Play menu preview card
+
+    string PreviewDescription()
+    {
+        if (_session == null) return "Take your band on a world tour with your own songs.";
+        var t = _session.Tour;
+        if (t != null && _session.Plan != null)
+        {
+            int cleared = _session.Plan.AllStops.Count(s => TourProgress.IsCleared(t, s, _session.MinStars));
+            return $"{t.BandName} is on the road: {cleared}/{_session.Plan.StopCount} stops cleared, {t.TotalFans:N0} fans, {t.Money:N0} money.\n\n" +
+                   "Pick up where you left off, or plan a new tour.";
+        }
+        return "Take your band around the world with your own songs. Pick a home country, play setlists city by city, " +
+               "win fans and money, hire a crew and outplay a rival band.\n\nOffline: your game progress is never changed.";
+    }
+
+    Texture2D PreviewMap()
+    {
+        if (_session == null) return null;
+        _map ??= new MapView(_session.World);
+        var t = _session.Tour;
+        int origin = t == null ? -1 : _session.World.Get(t.Origin)?.Index ?? -1;
+        return _map.Texture(-1, -1, origin, t == null ? null : _visitedSet);
     }
 
     // ------------------------------------------------------------------ GUI
