@@ -70,6 +70,14 @@ The story text is `src/Data/story.json` (embedded). Extra files with the same fo
 - **Results are read-only:** score, stars and accuracy are copied from the game's result data.
 - **Offline only:** World Tour won't launch while you're in an online room, or while the game's own tour mode is active.
 
+## Install
+
+1. Install the [Backstage Pass Mod Manager](https://github.com/Codewow/backstage-pass-mod-manager/releases/latest) and the [Backstage Pass song loader](https://github.com/Codewow/backstage-pass/releases/latest).
+2. Drop `backstagepass.worldtour-<version>.zip`, still zipped, into the game's `Mods` folder.
+3. Start the game and pick **Play > World Tour**.
+
+You need some custom songs: the tour only books songs from your own library.
+
 ## Use
 
 - **Opening it:** on the Home Screen pick **Play > World Tour** (right below the game's own Tour). **F6** in the menus and **World Tour** in the mod manager's *Backstage* menu open it too.
