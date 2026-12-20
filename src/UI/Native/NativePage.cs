@@ -55,6 +55,7 @@ internal sealed class NativePage
     RectTransform _infoRt, _mapRt;
     TextMeshProUGUI _title, _header, _body, _status;
     RawImage _map;
+    bool _frameLogged;
     TMP_Text _titleText;
     bool _carouselSearched, _carouselFailed;
 
@@ -621,8 +622,45 @@ internal sealed class NativePage
             float right = Math.Max(ToScreen(c[2], cam).x, ToScreen(c[3], cam).x);
             if (right > 0) left = Math.Clamp(right + sw * 0.03f, sw * 0.30f, sw * 0.52f);
         }
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(left, sh * BottomFrac), cam, out var a);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(sw * 0.97f, sh * TopFrac), cam, out var b);
+        // Stay inside the menu's own frame (the parent panel), not the whole screen: the area to its right is
+        // background art and player cards.
+        float rightEdge = sw * 0.97f, bottom = sh * BottomFrac, top = sh * TopFrac;
+        try
+        {
+            var pc = Corners(parent);
+            float px0 = float.MaxValue, px1 = float.MinValue, py0 = float.MaxValue, py1 = float.MinValue;
+            for (int i = 0; i < 4; i++) { var q = ToScreen(pc[i], cam); px0 = Math.Min(px0, q.x); px1 = Math.Max(px1, q.x); py0 = Math.Min(py0, q.y); py1 = Math.Max(py1, q.y); }
+            if (px1 - left > sw * 0.18f && px1 < sw * 0.99f) rightEdge = px1 - sw * 0.012f;
+            if (py1 - py0 > sh * 0.3f) { bottom = Math.Max(bottom, py0 + sh * 0.01f); top = Math.Min(top, py1 - sh * 0.01f); }
+            // Best reference: the game's own preview cards, which fill the menu's right-hand area.
+            try
+            {
+                float best = 0, bx0 = 0, bx1 = 0, by0 = 0, by1 = 0;
+                var previews = _menu?._allPreviews;
+                if (previews != null)
+                    foreach (var cg in previews)
+                    {
+                        var prt = cg == null ? null : cg.transform.TryCast<RectTransform>();
+                        if (prt == null) continue;
+                        var qc = Corners(prt);
+                        float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+                        for (int i = 0; i < 4; i++) { var q = ToScreen(qc[i], cam); x0 = Math.Min(x0, q.x); x1 = Math.Max(x1, q.x); y0 = Math.Min(y0, q.y); y1 = Math.Max(y1, q.y); }
+                        float area = (x1 - x0) * (y1 - y0);
+                        if (x1 - x0 > sw * 0.15f && y1 - y0 > sh * 0.25f && x1 <= sw * 1.01f && area > best) { best = area; bx0 = x0; bx1 = x1; by0 = y0; by1 = y1; }
+                    }
+                if (best > 0)
+                {
+                    left = Math.Max(left, bx0); rightEdge = bx1 - sw * 0.01f; bottom = by0 + sh * 0.01f; top = by1 - sh * 0.01f;
+                    if (rightEdge - left < sw * 0.18f) left = Math.Max(bx0, rightEdge - sw * 0.3f);
+                    if (!_frameLogged) Plugin.L.LogInfo($"World Tour page: using the preview card area x {bx0:F0}-{bx1:F0}, y {by0:F0}-{by1:F0}");
+                }
+            }
+            catch { }
+            if (!_frameLogged) { _frameLogged = true; Plugin.L.LogInfo($"World Tour page: menu frame x {px0:F0}-{px1:F0}, y {py0:F0}-{py1:F0} (screen {sw}x{sh}); info panel x {left:F0}-{rightEdge:F0}"); }
+        }
+        catch { }
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(left, bottom), cam, out var a);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(rightEdge, top), cam, out var b);
         _infoRt.anchorMin = _infoRt.anchorMax = parent.pivot;
         _infoRt.pivot = Vector2.zero;
         _infoRt.anchoredPosition = a;
