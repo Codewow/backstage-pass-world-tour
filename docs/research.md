@@ -160,3 +160,29 @@ These methods are not hooked:
 There is no `__args` anywhere. The hooks used have class or primitive arguments, with two exceptions:
 - `GetInstrumentSelection` returns the blittable struct `InstrumentSelection` (16 bytes: two byte enums and a long enum).
 - `TrySubmit` takes `GameplayParameters` by value. That hook is optional (`[Safety] SkipAnalyticsForTourSongs`).
+
+## 7. The native UI on the Home Screen
+
+From the signatures and method bodies of `RebirthClient.Menu.MainMenu.MainMenu` and `RebirthClient.Common.Menu.*`:
+
+- **The Home Screen lists** are four CanvasGroups: `_mainSubMenu`, `_playSubMenu`, `_campaignSubMenu`, `_trainingSubMenu`. `SetActiveSubMenu(SubMenu, force)` completes the running sequence, activates the new list, tweens alphas (`Tween.Alpha`) and selects an element with `NavGroup.SelectElement`. The current list is a static (`_currentSubMenu`), so it survives a scene reload. (H)
+- **Preview cards:** `ShowPreview(CanvasGroup)` returns if the card is already current, otherwise activates it and fades it in while the old one fades out. The entries call it from their persistent `_onSelected` event. (H)
+- **The Tour entry** in `_playSubMenu` is the one whose persistent submit call is `ShowCampaignSubMenu`; its persistent `ShowPreview` call names its card. (M: read from the persistent calls at runtime, with a label-key and last-entry fallback.)
+- **Navigation:** a `HierarchicalNavGroup` collects the `Navigatable`s under it in hierarchy order (`SetHierarchyDirty()` after changes). Presses end up in `SubmittableNavigatable.Submit(Player)` (controller, keyboard and mouse). `NavGroup.AddOnRedListenerAndKey` adds the back action and its navbar label. `CarouselField` (a `FieldNavigatable`) handles left/right itself. (H)
+- **Dialogs:** `MainMenu._dialogManager` (`DialogManager`) has `SpawnTextEntryDialog` (a `TMP_InputField`) and `SpawnTwoButtonDialog`. Their buttons only call the given action; the action dismisses the dialog. (H)
+
+**How World Tour uses them** (`src/UI/Native/`):
+
+| Piece | Built from |
+|---|---|
+| Play-menu entry | a clone of the game's Tour entry (events emptied), inserted right after it |
+| Its preview card | a clone of the Tour entry's card: title/description replaced, its largest picture shows the World Tour map |
+| Page list | a clone of `_trainingSubMenu` (CanvasGroup + NavGroup), emptied to one button template |
+| Buttons | clones of that template (labels via `LocalizeText.SetTextDirectly`, the LocalizeText disabled) |
+| Choices | clones of a settings `CarouselField` row (its `SettingField` destroyed, events emptied), or cycling buttons |
+| Info panel | a panel next to the list, styled like a preview card, TextMeshPro text in the game's font, a `RawImage` with the map |
+| Band name, abandon | the game's text-entry and two-button dialogs |
+
+Hooks (Harmony id `local.backstagepass.worldtour`): postfix `MainMenu.OnEnable`; prefixes `MainMenu.OnDisable`, `MainMenu.SetActiveSubMenu`, `MainMenu.ShowPreview` and `SubmittableNavigatable.Submit`. They take only `__instance`, one class argument or `ref bool __result`. Each acts only on World Tour's own objects or while World Tour's page is open, and passes everything else through, so the mod manager's hooks on the same methods (its own Harmony id, its own objects) keep working.
+
+While the page is open the game's four lists and preview cards are forced hidden every frame (the game's fades can otherwise leave one visible underneath), and the game's own list switches are blocked. Any exception tears down what was added and switches to the classic overlay for the session.

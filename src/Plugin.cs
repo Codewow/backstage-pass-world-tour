@@ -15,7 +15,7 @@ namespace BackstagePass.WorldTour;
 public class Plugin : BasePlugin
 {
     public const string Guid = "local.backstagepass.worldtour";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
     public const string LoaderGuid = "local.backstagepass";
     internal static ManualLogSource L;
 
@@ -35,6 +35,9 @@ public class Plugin : BasePlugin
     internal static ConfigEntry<bool> ShowEventBanner;
     internal static ConfigEntry<bool> ReopenAfterGig;
     internal static ConfigEntry<bool> PlayMenuEntry;
+    internal static ConfigEntry<string> UiStyle;
+    internal static ConfigEntry<bool> NativeCarousels;
+    internal static ConfigEntry<int> ListRows;
 
     /// <summary>Folder for the mode's own progress (never the game's save folder).</summary>
     internal static string DataDir => Path.Combine(Paths.ConfigPath, "BackstagePass.WorldTour");
@@ -49,6 +52,10 @@ public class Plugin : BasePlugin
         BlockGameInput = Config.Bind("General", "BlockGameInput", true, "Stop the game's menus from reacting to keyboard/controller input while World Tour is open.");
         ReopenAfterGig = Config.Bind("General", "ReopenAfterGig", true, "Open World Tour again when a tour song ends and you are back in the menus.");
         PlayMenuEntry = Config.Bind("UI", "PlayMenuEntry", true, "Add a 'World Tour' entry to the Home Screen's Play menu, below the game's own Tour.");
+        UiStyle = Config.Bind("UI", "Style", "Native", new ConfigDescription("Native: World Tour's screens are built from the game's own menus on the Home Screen (controller, keyboard and mouse). " +
+            "Classic: the original overlay. Native falls back to Classic by itself if it can't be built or the Home Screen isn't shown.", new AcceptableValueList<string>("Native", "Classic")));
+        NativeCarousels = Config.Bind("UI", "NativeCarousels", true, "Native style: show choices (country, line-up, characters...) as the game's settings carousels. Off: as buttons that cycle with left/right.");
+        ListRows = Config.Bind("UI", "ListRows", 0, new ConfigDescription("Native style: rows shown at once in long lists (0 = fit to the screen).", new AcceptableValueRange<int>(0, 24)));
         MinStarsPerSong = Config.Bind("Tour", "MinStarsPerSong", 3, new ConfigDescription("Stars needed on every song of a stop to clear it (and unlock the next stop).", new AcceptableValueRange<int>(0, 5)));
         LegsPerTour = Config.Bind("Tour", "Regions", 6, new ConfigDescription("Regions per new tour (the home region included).", new AcceptableValueRange<int>(1, 20)));
         StopsPerLeg = Config.Bind("Tour", "StopsPerRegion", 3, new ConfigDescription("Cities per region for new tours.", new AcceptableValueRange<int>(1, 8)));

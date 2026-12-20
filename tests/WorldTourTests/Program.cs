@@ -590,5 +590,66 @@ foreach (var mode in new[] { GigEventMode.Off, GigEventMode.ChartOnly, GigEventM
     Check(TourSave.FromJson(hs.ToJson()).History[0].Quotes.Count == poster.Quotes.Count, "poster saved in history");
 }
 
+// ---------------------------------------------------------------- controller navigation (map and long lists)
+{
+    // A plus-shaped set of points: centre, east, west, north, south, and a far north one (too steep to be "right" of anything).
+    var pts = new List<(double x, double y)> { (0, 0), (10, 1), (-10, -1), (1, -10), (-1, 10), (12, -40) };
+    Check(MapNav.Step(pts, 0, NavDir.Right) == 1, "map nav: right goes east");
+    Check(MapNav.Step(pts, 0, NavDir.Left) == 2, "map nav: left goes west");
+    Check(MapNav.Step(pts, 0, NavDir.Up) == 3, "map nav: up goes north (y grows south)");
+    Check(MapNav.Step(pts, 0, NavDir.Down) == 4, "map nav: down goes south");
+    Check(MapNav.Step(pts, 2, NavDir.Left) == -1, "map nav: nothing further west");
+    Check(MapNav.Step(pts, 1, NavDir.Right) == -1, "map nav: points behind or too far sideways are ignored");
+    Check(MapNav.Step(pts, -1, NavDir.Right) == 0 && MapNav.Step(new List<(double, double)>(), 0, NavDir.Up) == -1, "map nav: no selection starts at the first point; empty list");
+    // Date line: with wrapping, east of the far-east point is the far-west one.
+    var wrap = new List<(double x, double y)> { (5, 50), (95, 50), (50, 50) };
+    Check(MapNav.Step(wrap, 1, NavDir.Right) == -1 && MapNav.Step(wrap, 1, NavDir.Right, 100) == 0, "map nav: wraps across the date line only when asked");
+    Check(MapNav.Step(wrap, 0, NavDir.Left, 100) == 1, "map nav: west across the date line");
+    // Real countries: from France, right/left/up/down land on plausible neighbours, never on itself.
+    var proj = new MapProjection(1280, 505);
+    var cp = MapNav.CountryPoints(world, proj);
+    int fra = world.Get("FRA").Index;
+    string Go(NavDir d) { int i = MapNav.Step(cp, fra, d, 1280); return i < 0 ? null : world.Countries[i].Code; }
+    Check(new[] { "DEU", "CHE", "ITA", "AUT", "LUX", "BEL", "CZE", "SVN" }.Contains(Go(NavDir.Right)), $"map nav: east of France is a neighbour ({Go(NavDir.Right)})");
+    Check(Go(NavDir.Left) != null && world.Get(Go(NavDir.Left)).LabelLon < world.Get("FRA").LabelLon, $"map nav: west of France ({Go(NavDir.Left)})");
+    Check(Go(NavDir.Up) != null && world.Get(Go(NavDir.Up)).LabelLat > world.Get("FRA").LabelLat, $"map nav: north of France ({Go(NavDir.Up)})");
+    Check(Go(NavDir.Down) != null && world.Get(Go(NavDir.Down)).LabelLat < world.Get("FRA").LabelLat, $"map nav: south of France ({Go(NavDir.Down)})");
+    // Every country can be reached from every other by repeated steps (no dead ends that trap the cursor).
+    var seen = new HashSet<int> { fra };
+    var queue = new Queue<int>(seen);
+    while (queue.Count > 0)
+    {
+        int at = queue.Dequeue();
+        foreach (NavDir d in Enum.GetValues(typeof(NavDir)))
+        {
+            int n = MapNav.Step(cp, at, d, 1280);
+            if (n >= 0 && seen.Add(n)) queue.Enqueue(n);
+        }
+    }
+    Check(seen.Count >= world.Countries.Count * 0.95, $"map nav: d-pad reaches almost every country from France ({seen.Count}/{world.Countries.Count})");
+    var regions = MapNav.RegionsWestToEast(world);
+    Check(regions.Count == world.Countries.Select(c => c.Region).Where(r => !string.IsNullOrEmpty(r)).Distinct().Count(), "map nav: every region listed once");
+    Check(regions.All(r => { int i = MapNav.RegionAnchor(world, r); return i >= 0 && world.Countries[i].Region == r; }), "map nav: each region jump lands in that region");
+    Check(world.Countries[MapNav.RegionAnchor(world, world.Get("USA").Region)].Code == "USA" || world.CitiesOf(world.Countries[MapNav.RegionAnchor(world, world.Get("USA").Region)].Code).Count >= world.CitiesOf("USA").Count,
+        "map nav: region anchor is the country with the most cities");
+
+    // List windowing: the selected row keeps one row of context, the window never runs past the ends.
+    Check(ListWindow.Top(5, 8, 0, 4) == 0, "list window: short lists never scroll");
+    Check(ListWindow.Top(20, 6, 0, 4) == 0 && ListWindow.Top(20, 6, 0, 5) == 1, "list window: scrolls when the selection reaches the last row");
+    Check(ListWindow.Top(20, 6, 10, 10) == 9, "list window: scrolls up when the selection reaches the first row");
+    Check(ListWindow.Top(20, 6, 3, 19) == 14 && ListWindow.Top(20, 6, 3, 0) == 0, "list window: clamps at both ends");
+    Check(ListWindow.Top(20, 6, 99, -1) == 14, "list window: no selection keeps a valid window");
+    bool always = true;
+    for (int sel = 0; sel < 20; sel++)
+    {
+        int top = ListWindow.Top(20, 6, 0, sel);
+        if (sel < top || sel >= top + 6) always = false;
+        if (sel > 0 && sel < 19 && (sel == top || sel == top + 5)) always = false;
+    }
+    Check(always, "list window: the selection is always visible with a neighbour on each side");
+    Check(ListWindow.Wrap(-1, 5) == 4 && ListWindow.Wrap(7, 5) == 2 && ListWindow.Wrap(3, 0) == 0, "wrap index");
+    Check(ListWindow.StepOf(4, 0, 5) == 1 && ListWindow.StepOf(0, 4, 5) == -1 && ListWindow.StepOf(2, 3, 5) == 1 && ListWindow.StepOf(2, 2, 5) == 0, "carousel step direction with wrapping");
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

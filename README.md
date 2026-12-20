@@ -64,10 +64,14 @@ The story text is `src/Data/story.json` (embedded). Extra files with the same fo
 
 ## Use
 
-- **Opening it:** press **F6** in the menus, or pick **World Tour** in the mod manager's *Backstage* menu.
-- **New tour:** click a country, name the band, pick the line-up, then pick characters and press **Start the tour!**
-- **Playing a stop:** select it in the list or on the map, then **Book this show**, then **Play** on each song. Your instrument and difficulty are the ones you set in the game.
-- **After each song** you land back in World Tour with the result. Esc goes back or closes.
+- **Opening it:** on the Home Screen pick **Play > World Tour** (right below the game's own Tour). **F6** in the menus and **World Tour** in the mod manager's *Backstage* menu open it too.
+- **The screens** are built from the game's own menus: a list on the left (buttons and the game's settings carousels) and an info panel on the right with the world map. Controller, keyboard and mouse work as in the game's menus; **B / Esc** goes back one screen.
+  - **Home:** continue the tour, start a new one, past tours (with their posters), achievements.
+  - **New tour:** *Home country* left/right moves across the map (west/east), **LB/RB** or **Page Up/Down** move north/south, *Region* jumps around the world, or click the map. Then the band name (the game's text entry), line-up and gig events, then the band's characters.
+  - **Tour:** the route (the selected stop is shown on the map), crew & travel, band, tour poster, abandon.
+  - **A stop:** booking offers, story cards (each choice's effects are shown when it is selected), the setlist with **Play / Replay / Rehearse**, the encore pick and the gig-events option.
+- **After each song** you land back in World Tour on that stop, with the result and the press review.
+- If the native screens can't be built (or `[UI] Style = Classic`), the original overlay is used instead; it works the same way with the mouse.
 
 ## Settings
 
@@ -75,7 +79,8 @@ The settings are in `BepInEx/config/local.backstagepass.worldtour.cfg`:
 
 | Section | Settings |
 |---|---|
-| `[General]` | `Hotkey`, `UiScale`, `BlockGameInput`, `ReopenAfterGig` |
+| `[General]` | `Hotkey`, `UiScale` (classic overlay), `BlockGameInput` (classic overlay), `ReopenAfterGig` |
+| `[UI]` | `Style` (`Native` or `Classic`), `PlayMenuEntry`, `NativeCarousels`, `ListRows` |
 | `[Tour]` | `MinStarsPerSong`, `Regions`, `StopsPerRegion` |
 | `[Modifiers]` | `Enabled`, `NativeModifiers`, `MalfunctionEverySeconds`, `MalfunctionLengthSeconds`, `FogFadeScale`, `ShowEventBanner` |
 | `[Band]` | `ApplyCharacters` |
@@ -97,6 +102,7 @@ The settings are in `BepInEx/config/local.backstagepass.worldtour.cfg`:
    - setlist rules
    - save round trip and versioning
    - story mode: content validation, determinism per seed, v1 migration, money never negative, gig events never added when the option forbids them
+   - controller navigation on the world map (d-pad between countries) and long-list windowing
 
 ## Layout
 
@@ -104,7 +110,8 @@ The settings are in `BepInEx/config/local.backstagepass.worldtour.cfg`:
 |---|---|
 | `src/Model/` | Pure logic, tested offline: world data and point-in-polygon, map rasteriser, tour generator, setlist/modifier picking, unlock rules, save file, story engine, story content, tour poster |
 | `src/Game/` | Game integration: launcher, offline guards and result capture, gig effects, band characters, input block, mod-manager registration |
-| `src/UI/` | IMGUI overlay (world map, band setup, tour, story cards, crew & travel, tour poster) |
+| `src/UI/Native/` | The native UI: Home Screen hooks and the Play-menu entry, the page built from the game's menu objects, one builder per screen |
+| `src/UI/` | World map texture, controller (shared state and actions), the classic IMGUI overlay (fallback) |
 | `src/Data/world.txt` | Baked Natural Earth countries and cities |
 | `src/Data/story.json` | Story mode text: chapter and event cards, reviews, outlets, rival names, manager tips |
 | `docs/story-plan.md` | The story mode design |

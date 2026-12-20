@@ -12,11 +12,13 @@ namespace BackstagePass.WorldTour.UI;
 /// The World Tour overlay. IMGUI with GUI.* calls and explicit rects only (GUILayout, Toggle, sliders and scroll
 /// views may be stripped from the IL2CPP build). Virtual 1080-unit-high canvas scaled with GUI.matrix.
 /// </summary>
-internal sealed class TourController
+internal sealed partial class TourController
 {
     enum Screen { Home, NewTour, Band, Tour, Poster, Shop }
 
-    public static bool IsOpen { get; private set; }
+    /// <summary>World Tour is on screen (classic overlay or native page).</summary>
+    public static bool IsOpen => ClassicOpen || NativeOpen;
+    static bool ClassicOpen, NativeOpen;
     public static TourController Instance { get; private set; }
 
     Screen _screen = Screen.Home;
@@ -62,6 +64,7 @@ internal sealed class TourController
     {
         Instance = this;
         Native.PlayEntry.Open = () => { if (!IsOpen) Open(); };
+        InitNative();
         Native.PlayEntry.Description = PreviewDescription;
         Native.PlayEntry.PreviewMap = PreviewMap;
         if (Enum.TryParse<KeyCode>(Plugin.Hotkey.Value, true, out var k)) _toggleKey = k;
@@ -90,7 +93,14 @@ internal sealed class TourController
         if (IsOpen) return;
         if (Gig.Active) { SetStatus("A World Tour song is in progress."); return; }
         if (!Launcher.InMenu) { Plugin.L.LogInfo("World Tour opens from the menus only"); return; }
-        IsOpen = true;
+        if (TryOpenNative(NScreen.Home)) return;
+        OpenClassic();
+    }
+
+    void OpenClassic()
+    {
+        if (ClassicOpen) return;
+        ClassicOpen = true;
         InputBlock.OverlayOpen = true;
         try
         {
@@ -105,8 +115,14 @@ internal sealed class TourController
 
     public void Close()
     {
-        IsOpen = false;
-        InputBlock.OverlayOpen = false;
+        if (NativeOpen) CloseNative();
+        if (ClassicOpen) CloseClassic();
+    }
+
+    void CloseClassic()
+    {
+        ClassicOpen = false;
+        InputBlock.OverlayOpen = _prompt != null;
         try { if (_disabledEventSystem != null) _disabledEventSystem.enabled = true; } catch { }
         _disabledEventSystem = null;
         try { GUIUtility.keyboardControl = 0; } catch { }
@@ -129,6 +145,7 @@ internal sealed class TourController
             if (Now >= _nextHub) { _nextHub = Now + 3; ModHubBridge.TryRegister(Open, () => Launcher.InMenu && !Gig.Active); }
             Native.NativeKit.RunPosted();
             Native.PlayEntry.Update();
+            UpdateNative();
             if (!_inputSystemFailed)
             {
                 try { if (TogglePressedInputSystem() && (IsOpen || Launcher.InMenu)) Toggle(); }
@@ -158,7 +175,7 @@ internal sealed class TourController
         Gig.Current = null;
         GigEffects.Restore();
         BandOverride.Disarm();
-        if (timedOut) { SetStatus("The tour song did not start.", true); return; }
+        if (timedOut) { _page?.Freeze(false); SetStatus("The tour song did not start.", true); return; }
         if (gig.Result != null)
         {
             _session?.RecordResult(gig);
@@ -174,8 +191,11 @@ internal sealed class TourController
         if (Plugin.ReopenAfterGig.Value)
         {
             _selectedStop = gig.StopId;
+            _posterView = null;
+            bool complete = _session?.IsComplete == true;
+            if (UseNative) { RequestNative(complete ? NScreen.Poster : NScreen.Stop); return; }
             Open();
-            if (_session?.IsComplete == true) { _posterView = null; _screen = Screen.Poster; }
+            if (complete) _screen = Screen.Poster;
         }
     }
 
@@ -201,7 +221,7 @@ internal sealed class TourController
         _map ??= new MapView(_session.World);
         var t = _session.Tour;
         int origin = t == null ? -1 : _session.World.Get(t.Origin)?.Index ?? -1;
-        return _map.Texture(-1, -1, origin, t == null ? null : _visitedSet);
+        return _map.Texture(-1, -1, origin, t == null ? null : VisitedCountries());
     }
 
     // ------------------------------------------------------------------ GUI
@@ -219,7 +239,7 @@ internal sealed class TourController
             W = UnityEngine.Screen.width / _scale; H = UnityEngine.Screen.height / _scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1));
 
-            if (!IsOpen) { DrawGigBanner(); return; }
+            if (!ClassicOpen) { DrawPrompt(e); DrawGigBanner(); return; }
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { Back(); e.Use(); }
 
             Fill(new Rect(0, 0, W, H), new Color(0.03f, 0.04f, 0.07f, 0.95f));
@@ -766,6 +786,7 @@ internal sealed class TourController
         // Booked + story-added - removed events, always filtered by the tour's gig-events option.
         if (Plugin.EnableModifiers.Value) gig.Modifiers.AddRange(StoryEngine.ActiveEvents(_session.Ctx, st));
         foreach (var kv in _session.Tour.Band) if (kv.Value?.CosmeticId != null) gig.Characters[kv.Key] = kv.Value.CosmeticId;
+        if (NativeOpen) { LaunchFromNative(gig, venue); return; }
         Close();
         var err = Launcher.Launch(gig, venue);
         if (err != null) { Open(); SetStatus(err, true); }
@@ -907,6 +928,52 @@ internal sealed class TourController
         if (Button(new Rect(x + (complete ? 320 : 0), by, 200, 50), "Back")) Back();
     }
 
+    // ---------------------------------------------------------------- text prompt (native style fallback)
+
+    /// <summary>A one-line text prompt drawn over the native page when the game's text dialog can't be used.</summary>
+    sealed class Prompt
+    {
+        public string Title, Text;
+        public Action<string> Done;
+        public bool Focused;
+    }
+
+    Prompt _prompt;
+
+    void OpenPrompt(string title, string text, Action<string> done)
+    {
+        _prompt = new Prompt { Title = title, Text = text ?? "", Done = done };
+        InputBlock.OverlayOpen = true;   // the game's menus must not react to typing
+    }
+
+    void ClosePrompt(bool ok)
+    {
+        var p = _prompt;
+        _prompt = null;
+        InputBlock.OverlayOpen = ClassicOpen;
+        try { GUIUtility.keyboardControl = 0; } catch { }
+        if (ok && p != null) Native.NativeKit.Post(() => p.Done(p.Text));
+    }
+
+    void DrawPrompt(Event e)
+    {
+        if (_prompt == null) return;
+        if (!NativeOpen) { ClosePrompt(false); return; }
+        if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) { ClosePrompt(true); e.Use(); return; }
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { ClosePrompt(false); e.Use(); return; }
+        var r = new Rect(W / 2 - 320, H / 2 - 100, 640, 200);
+        Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.5f));
+        Fill(r, new Color(0.05f, 0.06f, 0.1f, 0.97f));
+        Text(new Rect(r.x + 24, r.y + 16, r.width - 48, 34), _prompt.Title, _lblTitle, new Color(1f, 0.78f, 0.3f));
+        try { GUI.SetNextControlName("worldtour.prompt"); } catch { }
+        _prompt.Text = GUI.TextField(new Rect(r.x + 24, r.y + 66, r.width - 48, 36), _prompt.Text ?? "", 40);
+        if (!_prompt.Focused) { try { GUI.FocusControl("worldtour.prompt"); } catch { } _prompt.Focused = true; }
+        if (Button(new Rect(r.x + 24, r.y + 124, 200, 46), "OK")) { ClosePrompt(true); return; }
+        if (Button(new Rect(r.x + 240, r.y + 124, 200, 46), "Cancel")) { ClosePrompt(false); return; }
+        Text(new Rect(r.x + 460, r.y + 124, r.width - 484, 46), "Enter / Esc", _lblSmall, Color.gray);
+        if (e.type == EventType.KeyDown || e.type == EventType.MouseDown) e.Use();
+    }
+
     // ---------------------------------------------------------------- in-song banner
 
     void DrawGigBanner()
@@ -990,6 +1057,7 @@ internal sealed class TourController
     void SetStatus(string s, bool error = false)
     {
         _status = s; _statusTime = Now; _statusError = error;
+        if (NativeOpen) { try { _page?.Status(s, error); } catch { } }
         if (error) Plugin.L.LogWarning(s); else Plugin.L.LogInfo(s);
     }
 

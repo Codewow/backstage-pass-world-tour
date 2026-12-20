@@ -17,8 +17,8 @@ namespace BackstagePass.WorldTour.UI.Native;
 /// All hooks take only __instance, a class argument or ref bool __result (no structs, generics or __args).
 ///  - postfix MainMenu.OnEnable: remember the menu, add the "World Tour" entry to the Play submenu.
 ///  - prefix MainMenu.OnDisable: the page is closed when the Home Screen goes away (song launch, other pages).
-///  - prefix MainMenu.SetActiveSubMenu: while the page is open, the game's own submenu switches (its back action)
-///    become one step back in World Tour; World Tour's own calls pass (Redirecting).
+///  - prefix MainMenu.SetActiveSubMenu: while the page is open, the game's own submenu switches are blocked (one
+///    step back in World Tour when they come from a back press); World Tour's own calls pass (Redirecting).
 ///  - prefix MainMenu.ShowPreview: no stale preview while our entry is selected or the page is open.
 ///  - prefix SubmittableNavigatable.Submit: presses on our clones (controller, keyboard and mouse all end up here)
 ///    run our handler; the original (whose events were emptied anyway) is skipped.
@@ -80,6 +80,7 @@ internal static class MenuHooks
         try
         {
             Menu = __instance.Cast<MainMenuT>();
+            _enabledAt = Time.unscaledTime;
             if (Plugin.PlayMenuEntry.Value) PlayEntry.Inject(Menu);
             MenuEnabled(Menu);
         }
@@ -99,7 +100,8 @@ internal static class MenuHooks
         try
         {
             if (!PageOpen()) return true;
-            NativeKit.Post(BackRequested);
+            // The game switching lists under the page: blocked. If it came from a back press, it is one step back.
+            if (NativeKit.BackPressed()) NativeKit.Post(BackRequested);
             return false;
         }
         catch (Exception e) { Fail("handling a submenu change", e); return true; }
@@ -128,6 +130,18 @@ internal static class MenuHooks
             return false;
         }
         catch (Exception e) { Fail("handling a menu press", e); return true; }
+    }
+
+    static float _enabledAt = -100;
+
+    /// <summary>The Home Screen is shown and has finished starting up (its Start() switches lists itself).</summary>
+    public static bool MenuReady
+    {
+        get
+        {
+            if (!MenuVisible || Time.unscaledTime - _enabledAt < 0.4f) return false;
+            try { return Menu._started; } catch { return true; }
+        }
     }
 
     /// <summary>True while the Home Screen is on screen and usable.</summary>
@@ -351,7 +365,10 @@ internal static class PlayEntry
                 }
             }
             catch (Exception e) { Plugin.L.LogWarning("Preview map: " + e.Message); _previewArt = null; }
+            bool already = false;
+            try { already = IsOurPreview(menu._currentPreview); } catch { }
             menu.ShowPreview(_preview);
+            if (already) { _preview.gameObject.SetActive(true); _preview.alpha = 1f; }   // the game skips its current card
         }
         else
         {
